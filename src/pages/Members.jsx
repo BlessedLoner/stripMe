@@ -1,15 +1,19 @@
 // *************************MembersPage.jsx*************************
 // src/components/MembersFromDB.jsx
 import React, { useEffect, useState } from "react";
-import { useNavigate, Link, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { Search, MapPin, MessageCircle, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import LoveButton from "../components/LoveButton";
-import Logo from "../assets/Logo.png";
-import { REGIONS } from "../data/regions";
+import SiteFooter from "../components/SiteFooter";
 
 const FILTERS_STORAGE_KEY = "members_filters";
 
-export default function MembersFromDB({ limit = 200 }) {
+// PostgREST filter strings treat , ( ) * % \ as syntax, so strip them
+// from free-text search before building the .or() filter.
+const sanitizeSearch = (value) => value.replace(/[,()*%\\]/g, " ").trim();
+
+export default function MembersFromDB() {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -108,7 +112,7 @@ export default function MembersFromDB({ limit = 200 }) {
   const [neighborStates, setNeighborStates] = useState([]);
 
   const [currentPage, setCurrentPage] = useState(getInitialPage);
-  const [loadingPage, setLoadingPage] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   const [windowStart, setWindowStart] = useState(1);
   const membersPerPage = 20;
@@ -197,17 +201,21 @@ export default function MembersFromDB({ limit = 200 }) {
         .from("user_profiles")
         .select("*")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
+
+      if (error || !data) {
+        console.error("Failed loading your profile:", error);
+        setError(error || new Error("Profile not found"));
+        setLoading(false);
+        return;
+      }
 
       setUserProfileId(data.id);
-
-      if (!error && data) {
-        setCurrentUser(data);
-      }
+      setCurrentUser(data);
     };
 
     getCurrentUser();
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!currentUser?.country) return;
@@ -276,8 +284,9 @@ export default function MembersFromDB({ limit = 200 }) {
         if (filters.minAge != null) q = q.gte("age", filters.minAge);
         if (filters.maxAge != null) q = q.lte("age", filters.maxAge);
 
-        if (debouncedQuery) {
-          const like = `%${debouncedQuery}%`;
+        const search = sanitizeSearch(debouncedQuery || "");
+        if (search) {
+          const like = `%${search}%`;
           q = q.or(`display_name.ilike.${like},bio.ilike.${like}`);
         }
 
@@ -353,6 +362,7 @@ export default function MembersFromDB({ limit = 200 }) {
     filters.state,
     debouncedQuery,
     neighborStates,
+    reloadKey,
   ]);
 
   // Paginate locally so changing pages is instant and never refetches Supabase.
@@ -364,8 +374,6 @@ export default function MembersFromDB({ limit = 200 }) {
 
   useEffect(() => {
     const windowSize = 7;
-    const start = Math.max(1, currentPage - 3);
-    const end = Math.min(totalPages, start + windowSize - 1);
 
     if (
       currentPage < windowStart ||
@@ -387,7 +395,6 @@ export default function MembersFromDB({ limit = 200 }) {
   const activeFilterCount = [
     filters.searchQuery,
     filters.state,
-    filters.lookingFor,
     filters.minAge !== 18 ? filters.minAge : null,
     filters.maxAge !== 90 ? filters.maxAge : null,
   ].filter(Boolean).length;
@@ -425,27 +432,36 @@ export default function MembersFromDB({ limit = 200 }) {
               "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.25), transparent 45%), linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
           }}
         />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 border border-rose-100 px-3 py-1 text-xs font-semibold text-[#8b4b6b] mb-3">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                Discover people near you
-              </div>
-            </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+          <div className="mb-6 sm:mb-8">
+            <p className="text-xs uppercase tracking-[0.2em] text-[#f2d0a9] font-semibold mb-2">
+              Discover
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-serif font-semibold text-white">
+              Find someone to chat with
+            </h1>
+            <p className="mt-2 text-white/65 text-sm sm:text-base max-w-xl">
+              Browse members near you, open a profile you like, and send a
+              message to start the conversation.
+            </p>
           </div>
 
-          <div className="rounded-3xl border backdrop-blur p-3 sm:p-4 shadow-[0_18px_55px_rgba(80,30,55,0.08)]">
+          <div className="rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur p-3 sm:p-4 shadow-[0_18px_55px_rgba(0,0,0,0.25)]">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-              <div className="sm:col-span-2 lg:col-span-4">
-                <label className="block text-[11px] uppercase tracking-[0.14em] font-bold text-gray-100 mb-1.5 ml-1">
-                  Search members 🔎
+              <div className="sm:col-span-2 lg:col-span-5">
+                <label
+                  htmlFor="member-search"
+                  className="block text-[11px] uppercase tracking-[0.14em] font-bold text-white/70 mb-1.5 ml-1"
+                >
+                  Search members
                 </label>
                 <div className="relative">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                   <input
+                    id="member-search"
                     type="text"
                     placeholder="Name or interests..."
-                    className="w-full h-12 pl-11 pr-4 bg-gray-50 border border-transparent rounded-2xl outline-none focus:bg-white focus:border-[#8b4b6b]/30 focus:ring-4 focus:ring-[#8b4b6b]/10 transition"
+                    className="w-full h-12 pl-11 pr-4 bg-white border border-transparent rounded-2xl outline-none focus:border-[#8b4b6b]/30 focus:ring-4 focus:ring-[#8b4b6b]/20 transition"
                     value={filters.searchQuery}
                     onChange={(e) =>
                       handleFilterChange("searchQuery", e.target.value)
@@ -454,13 +470,14 @@ export default function MembersFromDB({ limit = 200 }) {
                 </div>
               </div>
 
-              <div className="lg:col-span-3">
-                <label className="block text-[11px] uppercase tracking-[0.14em] font-bold text-gray-100 mb-1.5 ml-1">
+              <div className="lg:col-span-4">
+                <label className="block text-[11px] uppercase tracking-[0.14em] font-bold text-white/70 mb-1.5 ml-1">
                   Age
                 </label>
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                   <select
-                    className="h-12 w-full bg-gray-50 border border-transparent rounded-2xl px-3 outline-none focus:bg-white focus:border-[#8b4b6b]/30 transition"
+                    aria-label="Minimum age"
+                    className="h-12 w-full bg-white border border-transparent rounded-2xl px-3 outline-none focus:border-[#8b4b6b]/30 focus:ring-4 focus:ring-[#8b4b6b]/20 transition"
                     value={filters.minAge}
                     onChange={(e) =>
                       handleFilterChange("minAge", parseInt(e.target.value))
@@ -472,9 +489,10 @@ export default function MembersFromDB({ limit = 200 }) {
                       </option>
                     ))}
                   </select>
-                  <span className="text-gray-100 text-sm">—</span>
+                  <span className="text-white/60 text-sm">—</span>
                   <select
-                    className="h-12 w-full bg-gray-50 border border-transparent rounded-2xl px-3 outline-none focus:bg-white focus:border-[#8b4b6b]/30 transition"
+                    aria-label="Maximum age"
+                    className="h-12 w-full bg-white border border-transparent rounded-2xl px-3 outline-none focus:border-[#8b4b6b]/30 focus:ring-4 focus:ring-[#8b4b6b]/20 transition"
                     value={filters.maxAge}
                     onChange={(e) =>
                       handleFilterChange("maxAge", parseInt(e.target.value))
@@ -492,31 +510,15 @@ export default function MembersFromDB({ limit = 200 }) {
               </div>
 
               <div className="lg:col-span-3">
-                <label className="block text-[11px] uppercase tracking-[0.14em] font-bold text-gray-100 mb-1.5 ml-1">
-                  Looking for
-                </label>
-                <select
-                  className="h-12 w-full bg-gray-50 border border-transparent rounded-2xl px-4 outline-none focus:bg-white focus:border-[#8b4b6b]/30 transition"
-                  value={filters.lookingFor}
-                  onChange={(e) =>
-                    handleFilterChange("lookingFor", e.target.value)
-                  }
+                <label
+                  htmlFor="member-region"
+                  className="block text-[11px] uppercase tracking-[0.14em] font-bold text-white/70 mb-1.5 ml-1"
                 >
-                  <option value="">All types</option>
-                  <option value="long-term">Long-term relationship</option>
-                  <option value="casual">Something casual</option>
-                  <option value="friends">New friends</option>
-                  <option value="networking">Professional networking</option>
-                  <option value="unsure">Not sure yet</option>
-                </select>
-              </div>
-
-              <div className="lg:col-span-2">
-                <label className="block text-[11px] uppercase tracking-[0.14em] font-bold text-gray-100 mb-1.5 ml-1">
                   Location
                 </label>
                 <select
-                  className="h-12 w-full bg-gray-50 border border-transparent rounded-2xl px-4 outline-none focus:bg-white focus:border-[#8b4b6b]/30 transition"
+                  id="member-region"
+                  className="h-12 w-full bg-white border border-transparent rounded-2xl px-4 outline-none focus:border-[#8b4b6b]/30 focus:ring-4 focus:ring-[#8b4b6b]/20 transition"
                   value={filters.state}
                   onChange={(e) => handleFilterChange("state", e.target.value)}
                 >
@@ -537,7 +539,21 @@ export default function MembersFromDB({ limit = 200 }) {
         <div className="flex items-center justify-between gap-4 mb-5">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold">Members for you</h2>
+            {hasLoadedOnce && !error && (
+              <p className="text-sm text-gray-500 mt-0.5">
+                {totalCount} {totalCount === 1 ? "member" : "members"}
+              </p>
+            )}
           </div>
+          {activeFilterCount > 0 && (
+            <button
+              onClick={resetFilters}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              Clear filters ({activeFilterCount})
+            </button>
+          )}
         </div>
 
         {loading && !hasLoadedOnce ? (
@@ -567,15 +583,15 @@ export default function MembersFromDB({ limit = 200 }) {
             <div className="w-16 h-16 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl">
               ♡
             </div>
-            <h3 className="text-xl font-bold">No matches found</h3>
+            <h3 className="text-xl font-bold">We couldn't load members</h3>
             <p className="text-gray-500 mt-2">
-              Try adjusting your filters to discover more members.
+              Check your connection and try again.
             </p>
             <button
-              onClick={resetFilters}
+              onClick={() => setReloadKey((key) => key + 1)}
               className="mt-5 px-5 py-2.5 rounded-xl bg-gray-950 text-white text-sm font-semibold"
             >
-              Reset filters
+              Try again
             </button>
           </div>
         ) : (
@@ -643,10 +659,6 @@ export default function MembersFromDB({ limit = 200 }) {
                         </div>
                       )}
                       <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                      <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 inline-flex items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20 px-2 sm:px-2.5 py-1 text-[9px] sm:text-[10px] font-bold text-white shadow-lg">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ring-2 ring-emerald-400/20" />
-                        ONLINE
-                      </div>
                       <div className="absolute bottom-3 left-3 right-3 text-white">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <h3 className="text-base sm:text-xl font-bold truncate drop-shadow">
@@ -659,8 +671,9 @@ export default function MembersFromDB({ limit = 200 }) {
                           )}
                         </div>
                         {(m.city || m.state) && (
-                          <p className="mt-0.5 text-[10px] sm:text-xs text-white/85 truncate">
-                            📍 {[m.city, m.state].filter(Boolean).join(", ")}
+                          <p className="mt-0.5 flex items-center gap-1 text-[10px] sm:text-xs text-white/85 truncate">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            {[m.city, m.state].filter(Boolean).join(", ")}
                           </p>
                         )}
                       </div>
@@ -684,18 +697,8 @@ export default function MembersFromDB({ limit = 200 }) {
                               "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
                           }}
                         >
+                          <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                           <span>Message</span>
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            className="w-3.5 h-3.5 sm:w-4 sm:h-4"
-                          >
-                            <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8A8.5 8.5 0 0114.5 3 8.5 8.5 0 0121 11.5z" />
-                            <path d="M12 10.5c-1-1.5-3-1.5-4 0-1 1.5 2 3.5 4 5 2-1.5 5-3.5 4-5-1-1.5-3-1.5-4 0z" />
-                          </svg>
                         </button>
                         <div className="shrink-0">
                           <LoveButton
@@ -815,58 +818,7 @@ export default function MembersFromDB({ limit = 200 }) {
         )}
       </main>
 
-      <footer className="mt-8 bg-text-primary text-white py-10 sm:py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-center items-center mb-7">
-            <img
-              src={Logo}
-              alt="StripPals"
-              className="w-10 h-10 sm:w-12 sm:h-12"
-            />
-            <span className="ml-2 text-xl font-serif font-semibold">
-              StripPals
-            </span>
-          </div>
-          <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-3 text-xs sm:text-sm text-white/60 mb-8">
-            <Link to="/protect" className="hover:text-white transition">
-              Protect our children!
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/terms" className="hover:text-white transition">
-              Terms of use
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/privacy" className="hover:text-white transition">
-              Privacy
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/cookies" className="hover:text-white transition">
-              Cookies
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/complaint" className="hover:text-white transition">
-              Complaint policy
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/dmca" className="hover:text-white transition">
-              DMCA
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/pricing" className="hover:text-white transition">
-              Pricing
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link to="/contact" className="hover:text-white transition">
-              Contact
-            </Link>
-          </div>
-          <div className="border-t border-white/10 pt-6 text-center">
-            <p className="text-white/40 text-xs">
-              stripPals.com © 2026 All rights reserved.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter className="mt-8" />
     </div>
   );
 }

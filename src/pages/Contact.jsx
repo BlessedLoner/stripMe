@@ -4,7 +4,7 @@ import LegalPageLayout from "./LegalPageLayout";
 export default function Contact() {
   return (
     <LegalPageLayout>
-      <div className="relative min-h-220 overflow-hidden">
+      <div className="relative">
         <h1 className="text-4xl text-white "> Contact Us</h1>
         <p className="text-white mt-2"> Last updated: May 10, 2026</p>
 
@@ -19,7 +19,7 @@ export default function Contact() {
             Email: You can send us an email at{" "}
             <a
               href="mailto:support@strippals.com"
-              className="text-blue-500 underline"
+              className="text-[#f2d0a9] underline"
             >
               support@strippals.com
             </a>

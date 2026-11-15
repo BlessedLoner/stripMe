@@ -7,7 +7,20 @@ import {
 } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
-import { ArrowLeft, Check, Clock } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  Camera,
+  Check,
+  Clock,
+  Coins,
+  EllipsisVertical,
+  Flag,
+  Plus,
+  SendHorizontal,
+  Smile,
+  X,
+} from "lucide-react";
 
 export default function Chat() {
   const navigate = useNavigate();
@@ -642,11 +655,18 @@ export default function Chat() {
     )
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
+  const BRAND_GRADIENT =
+    "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)";
+  const isLowCredit = credits < lowCreditThreshold && credits > 0;
+  const locationText = [fictionalCity, fictionalState]
+    .filter(Boolean)
+    .join(", ");
+
   if (loading || !blockChecked) {
     return (
-      <div className="flex flex-col justify-center items-center gap-3 p-6 h-full bg-[#fffafb]">
+      <div className="flex-1 min-h-0 h-full flex flex-col justify-center items-center gap-3 p-6 bg-[#fffafc]">
         <svg
-          className="animate-spin h-6 w-6 text-primary"
+          className="animate-spin h-6 w-6 text-[#8b4b6b]"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"
@@ -665,7 +685,7 @@ export default function Chat() {
             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
           ></path>
         </svg>
-        <span className="text-xs font-medium text-gray-400">
+        <span className="text-sm font-medium text-gray-500">
           Opening conversation...
         </span>
       </div>
@@ -673,27 +693,31 @@ export default function Chat() {
   }
 
   return (
-    <div className="h-[95dvh] flex flex-col bg-[#fffafb] overflow-hidden">
+    <div className="flex-1 min-h-0 h-full flex flex-col bg-[#fffafc] overflow-hidden">
       {/* Header */}
-      <div className="px-3 sm:px-5 py-3 border-b border-black/5 bg-white/95 backdrop-blur-xl flex items-center justify-between shrink-0 gap-2 shadow-sm">
-        <div className="flex items-center space-x-3 min-w-0 flex-1">
+      <div className="px-2 sm:px-5 py-2.5 border-b border-gray-200/70 bg-white/95 backdrop-blur-xl flex items-center justify-between shrink-0 gap-2 shadow-[0_4px_20px_rgba(50,20,35,0.04)]">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             onClick={() => navigate("/chat")}
-            className="md:hidden flex-shrink-0 rounded-full w-8 h-8 hover:bg-black/5"
+            className="md:hidden flex-shrink-0 rounded-full w-10 h-10 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition"
+            aria-label="Back to conversations"
           >
-            <ArrowLeft size={24} />
+            <ArrowLeft size={22} />
           </button>
 
-          <div className="relative flex-shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveImage(fictionalImage)}
+            className="relative flex-shrink-0 rounded-2xl"
+            aria-label={`View ${fictionalName || "profile"} photo`}
+          >
             <img
               src={fictionalImage || "/default-avatar.png"}
               alt={fictionalName}
-              onClick={() => setActiveImage(fictionalImage)}
-              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover cursor-pointer ring-2 ring-white shadow-md"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl object-cover ring-2 ring-white shadow-md bg-gradient-to-br from-[#f7e3e9] to-[#f2d0a9]"
               loading="lazy"
             />
-            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
-          </div>
+          </button>
 
           <button
             type="button"
@@ -703,62 +727,53 @@ export default function Chat() {
               }
             }}
             className="flex flex-col min-w-0 flex-1 text-left cursor-pointer hover:opacity-80 transition"
+            title="View profile"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <span className="font-semibold text-gray-900 truncate text-[15px] sm:text-base">
-                {fictionalName || "Unknown"}, {fictionalAge || "?"}
+                {fictionalName || "Unknown"}
+                {fictionalAge ? `, ${fictionalAge}` : ""}
               </span>
 
               {isBlocked && (
-                <span className="text-xs bg-red-500 text-white px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-semibold bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full flex-shrink-0">
                   Blocked
                 </span>
               )}
             </div>
 
-            <span className="text-[11px] sm:text-xs text-gray-500 truncate mt-0.5">
-              {fictionalState || "No State"}, {fictionalCity || "No City"}
+            <span className="text-xs text-gray-500 truncate mt-0.5">
+              {locationText || "View profile"}
             </span>
           </button>
         </div>
 
-        <div className="flex items-center gap-3 flex-shrink-0">
-          <div className="text-right">
-            <p className="text-sm font-semibold text-gray-700">
-              Credits:{" "}
-              <span
-                className={`${credits < lowCreditThreshold && credits > 0 ? "text-orange-500" : "text-primary"}`}
-              >
-                {credits}
-              </span>
-            </p>
-          </div>
-
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <button
             onClick={() => navigate("/credits")}
-            className="px-3 py-1.5 bg-primary text-white rounded-full hover:opacity-90 transition text-xs font-semibold shadow-sm"
+            className="h-10 pl-2.5 pr-3 inline-flex items-center gap-1.5 rounded-2xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
+            title="Your credit balance. Tap to add credits."
+            aria-label={`${credits} credits. Add credits`}
           >
-            Add
+            <Coins
+              size={16}
+              className={isLowCredit ? "text-orange-500" : "text-[#d4a574]"}
+            />
+            <span className={isLowCredit ? "text-orange-600" : ""}>
+              {credits}
+            </span>
+            <Plus size={14} className="hidden sm:block text-gray-400" />
           </button>
 
           {recipientId && (
             <div className="relative">
               <button
                 onClick={() => setShowMenu(!showMenu)}
-                className="p-1.5 rounded-full hover:bg-black/5 transition"
+                className="w-10 h-10 flex items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 transition"
+                aria-label="More options"
+                aria-expanded={showMenu}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-5 w-5 text-gray-600"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="5" r="1" />
-                  <circle cx="12" cy="12" r="1" />
-                  <circle cx="12" cy="19" r="1" />
-                </svg>
+                <EllipsisVertical size={20} />
               </button>
 
               {showMenu && (
@@ -767,29 +782,17 @@ export default function Chat() {
                     className="fixed inset-0 z-40"
                     onClick={() => setShowMenu(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-44 bg-white rounded-2xl shadow-xl border border-black/5 z-50 overflow-hidden p-1">
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-gray-200/70 z-50 overflow-hidden p-1">
                     <button
                       onClick={() => {
                         setShowMenu(false);
                         handleBlockProfile();
                       }}
                       disabled={blocking}
-                      className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition flex items-center gap-2"
+                      className="w-full text-left px-3 h-10 rounded-xl text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition flex items-center gap-2"
                     >
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
-                        />
-                      </svg>
-                      {blocking ? "Blocking..." : "Block Profile"}
+                      <Ban size={16} />
+                      {blocking ? "Blocking..." : "Block profile"}
                     </button>
                     <button
                       onClick={() => {
@@ -797,22 +800,10 @@ export default function Chat() {
                         handleReportProfile();
                       }}
                       disabled={reporting}
-                      className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 transition flex items-center gap-2"
+                      className="w-full text-left px-3 h-10 rounded-xl text-sm text-gray-700 hover:bg-amber-50 hover:text-amber-700 transition flex items-center gap-2"
                     >
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                        />
-                      </svg>
-                      {reporting ? "Reporting..." : "Report Profile"}
+                      <Flag size={16} />
+                      {reporting ? "Reporting..." : "Report profile"}
                     </button>
                   </div>
                 </>
@@ -822,11 +813,33 @@ export default function Chat() {
         </div>
       </div>
 
-      {/* Messages container - ENHANCED with professional image+text display */}
+      {/* Messages */}
       <div
         ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto px-3 sm:px-6 py-5 space-y-3 min-h-0 bg-gradient-to-b from-[#fffafb] to-white"
+        className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 sm:px-6 py-5 space-y-2.5 min-h-0 bg-[radial-gradient(circle_at_top_right,rgba(212,165,116,0.08),transparent_40%),#fffafc]"
       >
+        {allMessages.length === 0 && (
+          <div className="h-full flex flex-col items-center justify-center text-center px-6 py-10">
+            <div className="w-16 h-16 rounded-3xl bg-white border border-gray-200/70 shadow-[0_8px_30px_rgba(50,20,35,0.06)] flex items-center justify-center mb-4 overflow-hidden">
+              {fictionalImage ? (
+                <img
+                  src={fictionalImage}
+                  alt=""
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Smile size={26} className="text-[#8b4b6b]" />
+              )}
+            </div>
+            <p className="font-semibold text-gray-900">
+              Say hi to {fictionalName || "them"}
+            </p>
+            <p className="text-sm text-gray-500 mt-1 max-w-xs">
+              Your conversation starts here. Each message costs 1 credit.
+            </p>
+          </div>
+        )}
+
         {allMessages.map((msg) => {
           const isUser = msg.sender_type === "real_user";
           const isOptimistic = msg.is_optimistic;
@@ -842,13 +855,14 @@ export default function Chat() {
               }`}
             >
               <div
-                className={`max-w-[82%] sm:max-w-[70%] lg:max-w-[62%] rounded-[22px] shadow-sm overflow-hidden border border-black/[0.03] ${
+                className={`max-w-[85%] sm:max-w-[70%] lg:max-w-[60%] min-w-0 rounded-3xl overflow-hidden ${
                   isUser
-                    ? "bg-primary text-white rounded-br-md"
-                    : "bg-white text-gray-800 rounded-bl-md shadow-sm"
-                } ${isSending ? "opacity-90" : ""}`}
+                    ? "text-white rounded-br-lg shadow-[0_6px_18px_rgba(125,63,97,0.25)]"
+                    : "bg-white text-gray-800 rounded-bl-lg border border-gray-200/70 shadow-[0_4px_14px_rgba(50,20,35,0.05)]"
+                } ${isSending ? "opacity-80" : ""}`}
+                style={isUser ? { backgroundImage: BRAND_GRADIENT } : undefined}
               >
-                {/* ✅ Image with NO extra spacing - directly at top */}
+                {/* Image attachment */}
                 {msg.image_url && (
                   <div className="relative">
                     <img
@@ -867,52 +881,51 @@ export default function Chat() {
                       alt="attachment"
                       style={{ maxHeight: "400px" }}
                     />
-                    {/* ✅ Subtle gradient overlay at bottom of image if there's text */}
                     {msg.content && (
                       <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-black/30 to-transparent pointer-events-none"></div>
                     )}
                   </div>
                 )}
 
-                {/* ✅ Text with proper padding - no extra space between image and text */}
+                {/* Text */}
                 {msg.content && (
-                  <div
-                    className={`px-4 py-2.5 ${msg.image_url ? "pt-2.5" : ""}`}
-                  >
-                    <p className="text-[14px] sm:text-[15px] break-words leading-relaxed whitespace-pre-wrap">
+                  <div className="px-4 pt-2.5 pb-1">
+                    <p className="text-[15px] break-words [overflow-wrap:anywhere] leading-relaxed whitespace-pre-wrap">
                       {msg.content}
                     </p>
                   </div>
                 )}
 
-                {/* ✅ Status indicator inside the message bubble */}
+                {/* Status / time for own messages */}
                 {isUser && (
                   <div
-                    className={`px-4 pb-2 flex items-center justify-end gap-1.5 text-xs ${!msg.content && !msg.image_url ? "hidden" : ""}`}
+                    className={`px-4 pb-2 ${msg.content ? "" : "pt-1.5"} flex items-center justify-end gap-1.5 text-[11px] ${!msg.content && !msg.image_url ? "hidden" : ""}`}
                   >
                     {isSending ? (
                       <>
-                        <span className="text-white/60">Sending</span>
+                        <span className="text-white/75">Sending</span>
                         <div className="flex items-center gap-0.5">
-                          <div className="w-1.5 h-1.5 bg-white/40 rounded-full animate-pulse"></div>
-                          <div className="w-1.5 h-1.5 bg-white/40 rounded-full animate-pulse delay-100"></div>
-                          <div className="w-1.5 h-1.5 bg-white/40 rounded-full animate-pulse delay-200"></div>
+                          <div className="w-1 h-1 bg-white/60 rounded-full animate-pulse"></div>
+                          <div className="w-1 h-1 bg-white/60 rounded-full animate-pulse delay-100"></div>
+                          <div className="w-1 h-1 bg-white/60 rounded-full animate-pulse delay-200"></div>
                         </div>
                       </>
                     ) : isSent ? (
                       <>
-                        <span className="text-white/60">
+                        <span className="text-white/75">
                           {formatMessageTime(msg.created_at)}
                         </span>
-                        <Check size={12} className="text-white/60" />
+                        <Check size={12} className="text-white/75" />
                       </>
                     ) : null}
                   </div>
                 )}
 
-                {/* ✅ Timestamp for non-user messages */}
+                {/* Time for the other side */}
                 {!isUser && (msg.content || msg.image_url) && (
-                  <div className="px-4 pb-2 flex items-start text-xs text-gray-500">
+                  <div
+                    className={`px-4 pb-2 ${msg.content ? "" : "pt-1.5"} text-[11px] text-gray-400`}
+                  >
                     <span>{formatMessageTime(msg.created_at)}</span>
                   </div>
                 )}
@@ -923,54 +936,46 @@ export default function Chat() {
         <div ref={bottomRef} />
       </div>
 
-      {/* Input area */}
+      {/* Composer */}
       {isBlocked ? (
-        <div className="p-4 bg-red-50/90 border-t border-red-100 text-center backdrop-blur">
-          <p className="text-red-600 mb-2">
-            You have blocked {fictionalName}. You cannot send messages.
+        <div className="shrink-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-200/70 text-center">
+          <p className="text-sm text-gray-600 mb-3">
+            You blocked {fictionalName || "this profile"}. Unblock to send
+            messages again.
           </p>
           <button
             onClick={handleUnblock}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-red-700 transition"
+            className="h-11 px-5 rounded-2xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
           >
-            Unblock Profile
+            Unblock profile
           </button>
         </div>
       ) : (
-        <div className="bg-white shrink-0 border-t border-black/5">
+        <div className="bg-white/95 backdrop-blur-xl shrink-0 border-t border-gray-200/70">
           {imagePreview && (
-            <div className="m-3 mb-0 p-3 bg-gray-50 h-28 rounded-2xl border border-black/5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">Image to send</span>
-                <button
-                  onClick={removeImage}
-                  className="text-red-500 hover:text-red-700 text-sm"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-5 h-5 text-red-600"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
+            <div className="mx-3 sm:mx-5 mt-3 p-2 pr-3 bg-gray-50 rounded-2xl border border-gray-200/70 flex items-center gap-3">
               <img
                 src={imagePreview}
                 alt="Preview"
-                className="mt-2 max-w-xs max-h-16 rounded-md object-cover"
+                className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
               />
+              <span className="text-sm text-gray-600 flex-1 min-w-0 truncate">
+                Photo ready to send
+              </span>
+              <button
+                onClick={removeImage}
+                className="w-10 h-10 flex items-center justify-center rounded-full text-gray-500 hover:bg-red-50 hover:text-red-600 transition flex-shrink-0"
+                aria-label="Remove photo"
+              >
+                <X size={18} />
+              </button>
             </div>
           )}
 
-          <div className="bg-white px-3 sm:px-5 py-3">
-            <div className="flex gap-2 sm:gap-3 items-end">
+          <div className="px-2 sm:px-5 pt-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="flex gap-1 sm:gap-2 items-end">
               {/* Emoji Button */}
-              <div className="relative">
+              <div className="relative flex-shrink-0">
                 <button
                   onClick={() => {
                     const emojiPicker = document.getElementById("emoji-picker");
@@ -980,26 +985,15 @@ export default function Chat() {
                     }
                   }}
                   type="button"
-                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors flex-shrink-0"
+                  className="w-10 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-[#8b4b6b] hover:bg-gray-100 transition-colors"
+                  aria-label="Add emoji"
                 >
-                  <svg
-                    className="w-5 h-5 text-gray-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
+                  <Smile size={21} />
                 </button>
 
                 <div
                   id="emoji-picker"
-                  className="absolute bottom-full left-0 mb-3 bg-white rounded-2xl shadow-2xl border border-black/5 p-2 w-64 z-50 hidden"
+                  className="absolute bottom-full left-0 mb-3 bg-white rounded-2xl shadow-2xl border border-gray-200/70 p-2 w-64 max-w-[calc(100vw-1.5rem)] z-50 hidden"
                   style={{ display: "none" }}
                 >
                   <div className="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto">
@@ -1045,7 +1039,7 @@ export default function Chat() {
                             "emoji-picker",
                           ).style.display = "none";
                         }}
-                        className="text-xl hover:bg-gray-100 rounded p-1 transition-colors"
+                        className="text-xl hover:bg-gray-100 rounded-lg p-1 transition-colors"
                       >
                         {emoji}
                       </button>
@@ -1054,7 +1048,7 @@ export default function Chat() {
                 </div>
               </div>
 
-              {/* Camera/Image Button */}
+              {/* Photo Button */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1064,16 +1058,19 @@ export default function Chat() {
               />
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors flex-shrink-0"
+                className="w-10 h-11 flex items-center justify-center rounded-full text-gray-500 hover:text-[#8b4b6b] hover:bg-gray-100 transition-colors flex-shrink-0"
+                aria-label="Attach a photo"
+                title="Attach a photo (max 5MB)"
               >
-                📷
+                <Camera size={21} />
               </button>
 
               <textarea
                 ref={textareaRef}
                 rows={1}
                 value={input}
-                placeholder="Type a message..."
+                placeholder="Write a message..."
+                aria-label="Message"
                 onChange={(e) => {
                   const value = e.target.value;
                   setInput(value);
@@ -1091,20 +1088,26 @@ export default function Chat() {
                   }
                 }}
                 className="
-                  form-input
                   flex-1
+                  min-w-0
                   border
-                  border-gray-200
+                  border-transparent
                   bg-gray-50
-                  rounded-[22px]
+                  rounded-3xl
                   px-4
                   py-3
+                  text-base
+                  sm:text-[15px]
+                  text-gray-900
+                  placeholder:text-gray-400
                   resize-none
-                  focus:outline-none
-                  focus:ring-2
-                  focus:ring-primary/20
-                  focus:border-primary
+                  outline-none
                   focus:bg-white
+                  focus:border-[#8b4b6b]/30
+                  focus:ring-4
+                  focus:ring-[#8b4b6b]/10
+                  transition
+                  h-11
                   min-h-[44px]
                   max-h-[120px]
                   leading-5
@@ -1115,25 +1118,38 @@ export default function Chat() {
               <button
                 onClick={sendMessage}
                 disabled={sending || (!input.trim() && !imageFile)}
-                className={`w-11 h-11 flex items-center justify-center rounded-full flex-shrink-0 transition-all duration-300 shadow-sm ${
+                aria-label="Send message"
+                className={`w-11 h-11 flex items-center justify-center rounded-full flex-shrink-0 transition-all duration-300 ${
                   input.trim() || imageFile
-                    ? "bg-primary text-white hover:opacity-90"
-                    : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    ? "text-white shadow-md hover:brightness-105"
+                    : "bg-gray-200 text-gray-400 cursor-not-allowed"
                 } ${sending ? "opacity-50 cursor-not-allowed" : ""}`}
+                style={
+                  input.trim() || imageFile
+                    ? { backgroundImage: BRAND_GRADIENT }
+                    : undefined
+                }
               >
-                <svg
-                  className="w-5 h-5 transform rotate-45"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                  />
-                </svg>
+                <SendHorizontal size={20} />
+              </button>
+            </div>
+
+            {/* Credit info */}
+            <div className="mt-1.5 px-2 flex items-center justify-between gap-2 text-[11px] text-gray-400">
+              <span className="truncate">1 credit per message</span>
+              <button
+                type="button"
+                onClick={() => navigate("/credits")}
+                className={`flex-shrink-0 font-medium hover:text-[#8b4b6b] transition ${
+                  credits <= 0
+                    ? "text-red-500"
+                    : isLowCredit
+                      ? "text-orange-500"
+                      : "text-gray-500"
+                }`}
+              >
+                Balance: {credits} {credits === 1 ? "credit" : "credits"}
+                {credits < lowCreditThreshold ? " · Add more" : ""}
               </button>
             </div>
           </div>
@@ -1143,60 +1159,56 @@ export default function Chat() {
       {/* Image Preview Modal */}
       {activeImage && (
         <div
-          className="fixed inset-0 bg-black/95 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-black/95 backdrop-blur-sm flex items-center justify-center z-[60] p-4"
           onClick={() => setActiveImage(null)}
         >
+          <button
+            type="button"
+            className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20"
+            aria-label="Close"
+          >
+            <X size={22} />
+          </button>
           <img
             src={activeImage}
             alt="preview"
-            className="max-w-[92vw] max-h-[90vh] rounded-2xl shadow-2xl object-contain"
+            className="max-w-[92vw] max-h-[90dvh] rounded-2xl shadow-2xl object-contain"
           />
         </div>
       )}
 
       {/* Low Credit Warning Modal */}
       {showLowCreditModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-black/5">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200/70">
             <div className="text-center">
-              <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg
-                  className="w-8 h-8 text-orange-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
+              <div className="w-16 h-16 bg-orange-50 rounded-3xl flex items-center justify-center mx-auto mb-4">
+                <Coins size={30} className="text-orange-500" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">
-                Low Credits!
+              <h3 className="text-xl font-serif font-semibold text-gray-900 mb-2">
+                You're running low on credits
               </h3>
-              <p className="text-gray-600 mb-4">
-                You only have{" "}
+              <p className="text-gray-600 mb-6">
+                You have{" "}
                 <span className="font-bold text-orange-600">{credits}</span>{" "}
-                credits left.
-                {lowCreditThreshold - credits === 1
-                  ? " This is your last credit!"
-                  : ` You need at least 1 credit to send a message.`}
+                {credits === 1 ? "credit" : "credits"} left.
+                {credits === 1
+                  ? " This is your last credit."
+                  : " Each message costs 1 credit."}
               </p>
-              <div className="flex gap-3">
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
                 <button
                   onClick={() => setShowLowCreditModal(false)}
-                  className="flex-1 px-4 py-2 border border-primary rounded-lg text-gray-700 hover:bg-gray-50 transition"
+                  className="flex-1 h-12 px-4 rounded-2xl border border-gray-200 bg-white font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
                 >
-                  Dismiss
+                  Not now
                 </button>
                 <button
                   onClick={goToCredits}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:opacity-90 transition"
+                  className="flex-1 h-12 px-4 rounded-2xl text-white font-semibold shadow-md hover:brightness-105 transition"
+                  style={{ backgroundImage: BRAND_GRADIENT }}
                 >
-                  Buy Credits
+                  Buy credits
                 </button>
               </div>
             </div>
@@ -1206,52 +1218,35 @@ export default function Chat() {
 
       {/* Out of Credits Modal */}
       {showOutOfCreditsModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-black/5">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200/70">
             <div className="text-center">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg
-                  className="w-8 h-8 text-red-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2-1.343-2-3-2z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 8V4M8 4h8M4 4h16v12H4V4z"
-                  />
-                </svg>
+              <div className="w-16 h-16 bg-red-50 rounded-3xl flex items-center justify-center mx-auto mb-4">
+                <Coins size={30} className="text-red-500" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">
-                Out of Credits!
+              <h3 className="text-xl font-serif font-semibold text-gray-900 mb-2">
+                You're out of credits
               </h3>
               <p className="text-gray-600 mb-2">
-                You don't have enough credits to send a message.
+                You need credits to send a message.
               </p>
               <p className="text-sm text-gray-500 mb-6">
                 Each message costs <span className="font-medium">1 credit</span>
                 .
               </p>
-              <div className="flex gap-3">
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
                 <button
                   onClick={() => setShowOutOfCreditsModal(false)}
-                  className="flex-1 px-4 py-2 border border-primary rounded-lg text-gray-700 hover:bg-gray-50 transition"
+                  className="flex-1 h-12 px-4 rounded-2xl border border-gray-200 bg-white font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={goToCredits}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:opacity-90 transition"
+                  className="flex-1 h-12 px-4 rounded-2xl text-white font-semibold shadow-md hover:brightness-105 transition"
+                  style={{ backgroundImage: BRAND_GRADIENT }}
                 >
-                  Buy Credits
+                  Buy credits
                 </button>
               </div>
             </div>

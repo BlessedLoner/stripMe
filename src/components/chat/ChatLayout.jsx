@@ -1,4 +1,5 @@
 import {
+  Link,
   Outlet,
   useNavigate,
   useParams,
@@ -7,7 +8,7 @@ import {
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { ChatListSkeleton } from "./ChatListSkeleton";
-import { MessageSquare } from "lucide-react";
+import { Heart, MessageSquare, RefreshCw, Search, Star } from "lucide-react";
 
 export default function ChatLayout() {
   const navigate = useNavigate();
@@ -655,296 +656,331 @@ export default function ChatLayout() {
     filter === "flirts" ? flirtConversations : filteredConversations;
   const isLoading = filter === "flirts" ? loadingFlirts : loading;
 
+  const filterTabs = [
+    { key: "all", label: "All", count: 0 },
+    { key: "unread", label: "Unread", count: totalUnread },
+    { key: "flirts", label: "Flirts", count: flirtConversations.length },
+    { key: "favorites", label: "Favorites", count: 0 },
+  ];
+
   return (
-    <main className="h-screen pt-16 flex flex-col md:flex-row bg-[#f8f5f7] overflow-hidden">
-      {/* Sidebar - Full height with fixed header and scrollable list */}
-      <div
+    <main className="h-[100dvh] pt-16 flex flex-col md:flex-row bg-[#fffafc] overflow-hidden">
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm animate-slide-up"
+          role="status"
+        >
+          <div
+            className={`px-4 py-3 rounded-2xl shadow-2xl border text-center ${
+              toast.type === "error"
+                ? "bg-red-600 border-red-500 text-white"
+                : toast.type === "success"
+                  ? "bg-emerald-600 border-emerald-500 text-white"
+                  : "bg-[#14060a] border-white/10 text-white"
+            }`}
+          >
+            <p className="text-sm font-medium">{toast.message}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Sidebar: conversation list (full screen on mobile when no conversation is open) */}
+      <aside
         className={`
-          md:w-[360px] md:min-w-[320px] lg:min-w-[360px] flex flex-col
           ${conversationId ? "hidden md:flex" : "flex"}
-          transform transition-transform duration-300 ease-in-out
-          ${
-            isMobileListOpen || !conversationId
-              ? "translate-x-0"
-              : "-translate-x-full md:translate-x-0"
-          }
-         h-full bg-white/95 backdrop-blur-xl border-r border-gray-200/80 shadow-[8px_0_30px_rgba(45,20,35,0.04)]
+          w-full md:w-[340px] lg:w-[380px] md:flex-shrink-0 min-h-0 flex-1 md:flex-none flex-col
+          bg-white border-r border-gray-200/70
         `}
       >
-        {/* Toast Notification */}
-        {toast && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-slide-up">
-            <div
-              className={`px-5 py-3 rounded-xl shadow-2xl border ${
-                toast.type === "error"
-                  ? "bg-red-500 border-red-400 text-white"
-                  : toast.type === "success"
-                    ? "bg-green-500 border-green-400 text-white"
-                    : "bg-primary border-white/20 text-white"
-              }`}
-            >
-              <p className="text-sm font-medium">{toast.message}</p>
-            </div>
-          </div>
-        )}
-
         {/* Fixed Header Section */}
         <div className="flex-shrink-0">
-          {/* Header */}
-          <div className="px-4 sm:px-5 pt-5 pb-4 border-b border-gray-100 bg-white">
-            <div className="flex items-center justify-between mb-4">
-              <h1 className="text-2xl font-bold tracking-tight text-gray-950">
-                Messages
-              </h1>
+          <div
+            className="px-4 sm:px-5 pt-5 pb-4"
+            style={{
+              background:
+                "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.25), transparent 45%), linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="min-w-0">
+                <p className="text-xs uppercase tracking-[0.2em] text-[#f2d0a9] font-semibold">
+                  Inbox
+                </p>
+                <h1 className="text-2xl font-serif font-semibold text-white">
+                  Messages
+                </h1>
+              </div>
               <button
                 onClick={loadConversations}
                 disabled={loading}
-                className="w-9 h-9 rounded-xl text-[#8b4b6b] bg-[#8b4b6b]/5 hover:bg-[#8b4b6b]/10 flex items-center justify-center transition disabled:opacity-50"
+                className="w-10 h-10 rounded-2xl text-white/80 bg-white/10 hover:bg-white/15 hover:text-white flex items-center justify-center transition disabled:opacity-50 flex-shrink-0"
                 aria-label="Refresh conversations"
+                title="Refresh"
               >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                  />
-                </svg>
+                <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
               </button>
             </div>
 
             <div className="relative">
+              <Search
+                size={16}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              />
               <input
                 type="search"
-                placeholder="Search conversations..."
+                placeholder="Search conversations"
+                aria-label="Search conversations"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full h-11 pl-10 pr-4 rounded-2xl bg-primary/80 border border-gray-200/80 text-sm outline-none focus:bg-white focus:border-[#8b4b6b]/40 focus:ring-4 focus:ring-[#8b4b6b]/10 transition"
+                className="w-full h-11 pl-10 pr-4 rounded-2xl bg-white/95 border border-transparent text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white focus:ring-4 focus:ring-[#f2d0a9]/30 transition"
               />
-              <svg
-                className="absolute left-3.5 top-2/3 -translate-y-1/2 w-4 h-4 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
             </div>
           </div>
 
           {/* Filter Buttons */}
-          <div className="px-4 sm:px-5 py-3 border-b border-gray-100 overflow-x-auto bg-white">
-            <div className="flex gap-2 whitespace-nowrap p-1 rounded-2xl w-max min-w-full">
-              <button
-                onClick={() => setFilter("all")}
-                className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
-                  filter === "all"
-                    ? "text-white bg-primary"
-                    : "text-text-secondary hover:text-primary hover:bg-primary/10"
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setFilter("unread")}
-                className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
-                  filter === "unread"
-                    ? "text-white bg-primary"
-                    : "text-text-secondary hover:text-primary hover:bg-primary/10"
-                }`}
-              >
-                Unread
-                {totalUnread > 0 && (
-                  <span className="ml-2 text-xs text-red-500">
-                    ({totalUnread})
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => setFilter("flirts")}
-                className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
-                  filter === "flirts"
-                    ? "text-white bg-primary"
-                    : "text-text-secondary hover:text-primary hover:bg-primary/10"
-                }`}
-              >
-                Flirts
-                {flirtConversations.length > 0 && (
-                  <span className="ml-2 text-xs text-pink-500">
-                    ({flirtConversations.length})
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => setFilter("favorites")}
-                className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
-                  filter === "favorites"
-                    ? "text-white bg-primary"
-                    : "text-text-secondary hover:text-primary hover:bg-primary/10"
-                }`}
-              >
-                Favorites
-              </button>
+          <div className="px-3 sm:px-4 py-3 border-b border-gray-100 overflow-x-auto scrollbar-hide">
+            <div className="flex gap-1.5 whitespace-nowrap w-max min-w-full">
+              {filterTabs.map((tab) => {
+                const active = filter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    onClick={() => setFilter(tab.key)}
+                    aria-pressed={active}
+                    className={`h-9 px-3.5 inline-flex items-center gap-1.5 text-sm font-semibold rounded-xl transition-all ${
+                      active
+                        ? "text-white shadow-sm"
+                        : "text-gray-600 bg-gray-50 hover:text-[#8b4b6b] hover:bg-[#8b4b6b]/10"
+                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundImage:
+                              "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
+                          }
+                        : undefined
+                    }
+                  >
+                    {tab.label}
+                    {tab.count > 0 && (
+                      <span
+                        className={`min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-bold ${
+                          active
+                            ? "bg-white/25 text-white"
+                            : "bg-[#8b4b6b]/10 text-[#8b4b6b]"
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
         {/* Scrollable Conversation List */}
-        <div className="flex-1 overflow-y-auto bg-white">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {isLoading ? (
             <ChatListSkeleton />
           ) : error ? (
             <div className="p-6 text-center">
-              <div className="text-red-500 mb-2">
-                Failed to load conversations
-              </div>
+              <p className="text-sm font-medium text-red-600 mb-3">
+                Couldn't load your conversations.
+              </p>
               <button
                 onClick={loadConversations}
-                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                className="h-10 px-4 rounded-2xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
               >
-                Retry
+                Try again
               </button>
             </div>
           ) : displayConversations.length === 0 ? (
-            <div className="p-6 text-center text-gray-500">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-                <MessageSquare size={24} className="text-gray-400" />
+            <div className="px-6 py-12 text-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-3xl bg-[#8b4b6b]/10 flex items-center justify-center">
+                {filter === "flirts" ? (
+                  <Heart size={26} className="text-[#8b4b6b]" />
+                ) : (
+                  <MessageSquare size={26} className="text-[#8b4b6b]" />
+                )}
               </div>
-              <p className="font-medium">
+              <p className="font-semibold text-gray-900">
                 {filter === "flirts"
-                  ? "No flirt messages yet"
+                  ? "No flirts yet"
                   : searchTerm
-                    ? "No result found"
-                    : "No conversations yet"}
+                    ? "No matching conversations"
+                    : filter === "unread"
+                      ? "You're all caught up"
+                      : filter === "favorites"
+                        ? "No favorites yet"
+                        : "No conversations yet"}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm text-gray-500 mt-1">
                 {filter === "flirts"
-                  ? "Flirt messages from pokers will appear here"
-                  : "Start a new conversation to see it here"}
+                  ? "Flirts you receive will show up here."
+                  : searchTerm
+                    ? "Try a different name or word."
+                    : filter === "unread"
+                      ? "New messages will show up here."
+                      : filter === "favorites"
+                        ? "Tap the star on a conversation to add it here."
+                        : "Find someone you like and send the first message."}
               </p>
+              {filter === "all" && !searchTerm && (
+                <Link
+                  to="/members"
+                  className="mt-5 inline-flex h-11 items-center justify-center px-5 rounded-2xl text-sm text-white font-semibold shadow-md"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
+                  }}
+                >
+                  Browse members
+                </Link>
+              )}
             </div>
           ) : (
-            <div className="p-2 space-y-1.5">
-              {displayConversations.map((conversation) => (
-                <div
-                  key={conversation.id}
-                  onClick={() => handleConversationSelect(conversation.id)}
-                  role="button"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleConversationSelect(conversation.id);
-                    }
-                  }}
-                  className={`
-                    w-full p-4 flex items-center space-x-3 hover:bg-primary/10
-                    active:bg-primary transition-colors text-left cursor-pointer
-                    ${
-                      conversationId === conversation.id
-                        ? "bg-primary ring-1 ring-[#8b4b6b]"
-                        : ""
-                    }
-                    ${filter === "flirts" ? "ring-1 ring-pink-100 bg-pink-50/50" : ""}
-                  `}
-                  aria-current={
-                    conversationId === conversation.id ? "page" : undefined
-                  }
-                >
-                  {/* Avatar */}
-                  <div className="relative flex-shrink-0">
+            <ul className="p-2 space-y-1">
+              {displayConversations.map((conversation) => {
+                const isActive = conversationId === conversation.id;
+                const isUnread =
+                  !conversation.is_flirt_conversation &&
+                  conversation.unread_count > 0;
+                const name =
+                  conversation.fictional_profiles?.display_name || "Unknown";
+
+                return (
+                  <li key={conversation.id}>
                     <div
-                      className={`w-13 h-13 rounded-2xl overflow-hidden bg-gradient-to-br ${
-                        filter === "flirts"
-                          ? "from-pink-100 to-rose-100"
-                          : "from-blue-100 to-purple-100"
-                      } flex items-center justify-center`}
+                      onClick={() => handleConversationSelect(conversation.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleConversationSelect(conversation.id);
+                        }
+                      }}
+                      className={`w-full px-3 py-3 flex items-center gap-3 rounded-2xl text-left cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#8b4b6b]/40 ${
+                        isActive
+                          ? "bg-[#8b4b6b]/10 ring-1 ring-[#8b4b6b]/20"
+                          : "hover:bg-gray-50 active:bg-[#8b4b6b]/5"
+                      }`}
+                      aria-current={isActive ? "page" : undefined}
                     >
-                      {conversation.fictional_profiles?.image_url ? (
-                        <img
-                          src={conversation.fictional_profiles.image_url}
-                          alt={conversation.fictional_profiles.display_name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span
-                          className={`font-semibold ${
-                            filter === "flirts"
-                              ? "text-pink-600"
-                              : "text-blue-600"
-                          }`}
-                        >
-                          {getInitials(
-                            conversation.fictional_profiles?.display_name ||
-                              "U",
+                      {/* Avatar */}
+                      <div className="relative flex-shrink-0">
+                        <div className="w-12 h-12 rounded-2xl overflow-hidden bg-gradient-to-br from-[#f7e3e9] to-[#f2d0a9] flex items-center justify-center">
+                          {conversation.fictional_profiles?.image_url ? (
+                            <img
+                              src={conversation.fictional_profiles.image_url}
+                              alt={name}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <span className="font-semibold text-[#683039]">
+                              {getInitials(
+                                conversation.fictional_profiles
+                                  ?.display_name || "U",
+                              )}
+                            </span>
                           )}
-                        </span>
-                      )}
-                    </div>
-                    <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-[2.5px] border-white rounded-full shadow-sm"></div>
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <h3 className="font-bold text-gray-900 truncate">
-                          {conversation.fictional_profiles?.display_name ||
-                            "Unknown"}
-                        </h3>
+                        </div>
                         {filter === "flirts" && (
-                          <span className="text-xs bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full flex-shrink-0">
-                            Flirt
+                          <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
+                            <Heart
+                              size={11}
+                              className="text-[#a95f78] fill-[#a95f78]"
+                            />
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                        {!conversation.is_flirt_conversation && (
-                          <button
-                            onClick={(e) =>
-                              handleToggleFavoriteFromList(e, conversation)
-                            }
-                            title="Toggle favorite"
-                            className="text-sm w-5 text-center hover:text-yellow-500 transition-colors"
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3
+                            className={`truncate text-[15px] ${
+                              isUnread
+                                ? "font-bold text-gray-950"
+                                : "font-semibold text-gray-900"
+                            }`}
                           >
-                            {conversation.is_favorite ? "★" : "☆"}
-                          </button>
-                        )}
-                        {conversation.last_message_at && (
-                          <span className="text-xs text-gray-500 whitespace-nowrap">
-                            {formatTime(conversation.last_message_at)}
-                          </span>
-                        )}
+                            {name}
+                          </h3>
+                          {conversation.last_message_at && (
+                            <span
+                              className={`text-xs whitespace-nowrap flex-shrink-0 ${
+                                isUnread
+                                  ? "text-[#8b4b6b] font-semibold"
+                                  : "text-gray-400"
+                              }`}
+                            >
+                              {formatTime(conversation.last_message_at)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <p
+                            className={`text-sm truncate flex-1 min-w-0 ${
+                              isUnread ? "text-gray-800" : "text-gray-500"
+                            }`}
+                          >
+                            {conversation.last_message_preview ||
+                              "No messages yet"}
+                          </p>
+                          {!conversation.is_flirt_conversation && (
+                            <button
+                              onClick={(e) =>
+                                handleToggleFavoriteFromList(e, conversation)
+                              }
+                              title={
+                                conversation.is_favorite
+                                  ? "Remove from favorites"
+                                  : "Add to favorites"
+                              }
+                              aria-label={
+                                conversation.is_favorite
+                                  ? "Remove from favorites"
+                                  : "Add to favorites"
+                              }
+                              className="-my-2 w-8 h-8 flex items-center justify-center rounded-full flex-shrink-0 hover:bg-gray-100 transition-colors"
+                            >
+                              <Star
+                                size={15}
+                                className={
+                                  conversation.is_favorite
+                                    ? "text-[#d4a574] fill-[#d4a574]"
+                                    : "text-gray-300"
+                                }
+                              />
+                            </button>
+                          )}
+                          {isUnread && (
+                            <span
+                              className="min-w-5 h-5 px-1.5 inline-flex items-center justify-center text-[11px] font-bold text-white rounded-full flex-shrink-0"
+                              style={{
+                                backgroundImage:
+                                  "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
+                              }}
+                              aria-label="Unread"
+                            >
+                              {conversation.unread_count}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm text-gray-500/90 truncate flex-1 mt-0.5">
-                        {conversation.last_message_preview || "No messages yet"}
-                      </p>
-                      {!conversation.is_flirt_conversation &&
-                        conversation.unread_count > 0 && (
-                          <span className="min-w-5 h-5 px-1.5 inline-flex items-center justify-center text-[10px] font-bold bg-primary text-white rounded-full flex-shrink-0">
-                            {conversation.unread_count}
-                          </span>
-                        )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
-      </div>
+      </aside>
 
       {/* Mobile Overlay */}
       {isMobileListOpen && !conversationId && (
@@ -955,32 +991,38 @@ export default function ChatLayout() {
         />
       )}
 
-      {/* Chat Area */}
-      <div
+      {/* Chat Area (full screen on mobile when a conversation is open) */}
+      <section
         className={`
-          flex-1 min-h-0 flex flex-col overflow-hidden
+          flex-1 min-h-0 min-w-0 flex-col overflow-hidden
           ${!conversationId ? "hidden md:flex" : "flex"}
         `}
       >
         {conversationId ? (
           <Outlet context={{ onBack: () => setIsMobileListOpen(true) }} />
         ) : (
-          <div className="flex-1 flex items-center bg-[radial-gradient(circle_at_top_right,rgba(212,165,116,0.12),transparent_32%),radial-gradient(circle_at_bottom_left,rgba(139,75,107,0.10),transparent_35%),#fbfafb] justify-center p-6">
-            <div className="text-center max-w-md">
-              <div className="w-20 h-20 mx-auto mb-6 rounded-[26px] bg-white border border-gray-200 shadow-[0_15px_45px_rgba(70,30,50,0.08)] flex items-center justify-center">
-                <MessageSquare size={32} className="text-gray-400" />
+          <div className="flex-1 flex items-center justify-center p-6 bg-[radial-gradient(circle_at_top_right,rgba(212,165,116,0.14),transparent_35%),radial-gradient(circle_at_bottom_left,rgba(139,75,107,0.10),transparent_38%),#fffafc]">
+            <div className="text-center max-w-sm">
+              <div className="w-20 h-20 mx-auto mb-6 rounded-3xl bg-white border border-gray-200/70 shadow-[0_8px_30px_rgba(50,20,35,0.06)] flex items-center justify-center">
+                <MessageSquare size={30} className="text-[#8b4b6b]" />
               </div>
-              <h3 className="text-2xl font-bold tracking-tight text-gray-900 mb-2">
+              <h2 className="text-2xl font-serif font-semibold text-gray-900 mb-2">
                 Select a conversation
-              </h3>
+              </h2>
               <p className="text-gray-500">
-                Choose a conversation from the list to start messaging, or
-                create a new one to begin.
+                Pick a chat from the list to keep talking, or find someone new
+                on the members page.
               </p>
+              <Link
+                to="/members"
+                className="mt-6 inline-flex h-11 items-center justify-center px-5 rounded-2xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
+              >
+                Browse members
+              </Link>
             </div>
           </div>
         )}
-      </div>
+      </section>
     </main>
   );
 }

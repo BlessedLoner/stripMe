@@ -4,7 +4,7 @@ import LegalPageLayout from "./LegalPageLayout";
 export default function ProtectOurChildren() {
   return (
     <LegalPageLayout>
-      <div className="relative min-h-screen overflow-hidden">
+      <div className="relative">
         <h1 className="text-3xl font-bold text-white mb-6">
           Protect Our Children!
         </h1>

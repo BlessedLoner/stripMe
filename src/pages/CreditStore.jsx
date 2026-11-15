@@ -1,9 +1,17 @@
 import { useState, useEffect, useMemo } from "react";
-import Logo from "../assets/Logo.png";
+import {
+  Coins,
+  Check,
+  Sparkles,
+  MessageCircle,
+  Lock,
+  ShieldCheck,
+  Mail,
+} from "lucide-react";
 import { supabase } from "../lib/supabaseClient"; // Assuming you have Supabase configured
 import { useAuth } from "../context/AuthContext"; // Assuming you have auth context
 import { LoveSpinner } from "../components/Spinner";
-import { Link } from "react-router-dom";
+import SiteFooter from "../components/SiteFooter";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import StripePaymentForm from "../components/StripePaymentForm";
@@ -18,6 +26,8 @@ console.log("Stripe key exists:", !!stripeKey);
 console.log("Stripe key prefix:", stripeKey?.slice(0, 7));
 
 const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
+
+const BUTTON_GRADIENT = "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)";
 
 function CreditStore() {
   const [currentBalance, setCurrentBalance] = useState(0);
@@ -343,657 +353,222 @@ function CreditStore() {
 
   if (loading) {
     return (
-      <div className="bg-background flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <LoveSpinner size="large" color="#ff6b6b" />
-        </div>
+      <div className="bg-[#fffafc] flex items-center justify-center min-h-screen">
+        <LoveSpinner size="large" color="#8b4b6b" />
       </div>
     );
   }
 
   return (
     <>
-      <div className="bg-background text-text-primary">
-        {/* Hero Section */}
+      <div className="bg-[#fffafc] text-gray-900 min-h-screen">
+        {/* Hero */}
         <section
-          className="pt-24 pb-16 bg-gradient-to-br from-primary-50 to-accent-50"
+          className="relative pt-24 pb-14 sm:pb-16"
           style={{
             background:
-              "linear-gradient(180deg, rgba(177, 54, 17, 0.2) 0%, rgba(32, 7, 13, 0.45) 60%)",
+              "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.25), transparent 45%), linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
           }}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h1 className="text-4xl md:text-6xl font-serif font-semibold text-text-primary mb-6">
-                Buy Credits,{" "}
-                <span className="text-primary">Keep Chatting</span>
-              </h1>
-              <p className="text-xl text-text-secondary max-w-3xl mx-auto mb-8">
-                Credits let you send messages on StripPals. One message costs
-                one credit. No subscription, no recurring charges.
-              </p>
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p className="text-xs uppercase tracking-[0.2em] text-[#f2d0a9] font-semibold mb-3">
+              Credit store
+            </p>
+            <h1 className="text-3xl sm:text-5xl font-serif font-semibold text-white mb-4">
+              Buy credits, keep chatting
+            </h1>
+            <p className="text-base sm:text-lg text-white/70 max-w-2xl mx-auto mb-8">
+              Credits let you send messages on StripPals. One message costs one
+              credit. No subscription and no recurring charges.
+            </p>
 
-              {/* Current Balance Display */}
-              <div className="inline-flex items-center space-x-4 bg-white rounded-xl py-4 px-4 shadow-card">
-                <div className="flex items-center space-x-2">
-                  <svg
-                    className="w-6 h-6 text-primary"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    {/* svg paths unchanged */}
-                    <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z" />
-                    <path
-                      fillRule="evenodd"
-                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  <span className="text-lg font-semibold text-text-primary">
-                    Current Balance:
-                  </span>
-                </div>
-
-                <span className="text-2xl font-bold text-primary">
-                  {currentBalance} credits
-                </span>
+            <div className="inline-flex flex-col sm:flex-row items-center gap-3 sm:gap-6 rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur px-6 py-4">
+              <div className="flex items-center gap-2 text-white/70">
+                <Coins className="w-5 h-5 text-[#f2d0a9]" />
+                <span className="text-sm font-medium">Current balance</span>
               </div>
-
-              {/* What you're paying for */}
-              <p className="max-w-2xl mx-auto mt-6 text-sm text-text-secondary leading-relaxed">
-                StripPals is a chat and entertainment service for adults. Some
-                profiles are fictional and run by our team, so meeting in
-                person isn't possible. Credits are used for messages only.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Limited Time Offer Banner */}
-        <section
-          className="py-4"
-          style={{
-            backgroundImage: "linear-gradient(to right, #8b4b6b, #d4a574)",
-          }}
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-center space-x-4 text-white">
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-8.293l-3-3a1 1 0 00-1.414 0l-3 3a1 1 0 001.414 1.414L9 9.414V13a1 1 0 102 0V9.414l1.293 1.293a1 1 0 001.414-1.414z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span className="font-semibold">
-                Limited Time: Get 25% Extra Credits on All Packages!
+              <span className="text-2xl font-bold text-white">
+                {currentBalance} credits
               </span>
             </div>
           </div>
         </section>
 
-        {/* Credit Packages Section */}
-        <section className="py-20 bg-background">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-serif font-semibold text-text-primary mb-6">
-                Choose Your <span className="text-primary">Credit Package</span>
+        {/* Packages */}
+        <section className="py-12 sm:py-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-10">
+              <h2 className="text-2xl sm:text-3xl font-bold">
+                Choose a credit package
               </h2>
-              <p className="text-xl text-text-secondary max-w-3xl mx-auto">
-                Flexible credit packages to match your dating goals. No
-                subscriptions required -{" "}
-                <span className="text-primary">Buy only what you need.</span>
+              <p className="text-gray-500 mt-2">
+                Buy only what you need. Bigger packages include bonus credits.
               </p>
             </div>
 
-            {/* Main Packages Grid - Only 300, 500, 1000 credits */}
-            <div className="grid md:grid-cols-3 gap-8 mb-16">
-              {creditPackages.map((pkg) => (
-                <div
-                  key={pkg.id}
-                  className={`card hover:shadow-button-hover transition-all duration-300 relative ${
-                    pkg.popular ? "border-2 border-primary" : ""
-                  }`}
-                >
-                  {pkg.popular && (
-                    <div className="absolute -top-4 right-3 transform -translate-x-1/2">
-                      <span className="bg-primary text-white px-4 py-1 rounded-full text-sm font-semibold">
-                        Most Popular
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="text-center">
-                    <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <svg
-                        className="w-8 h-8 text-primary "
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
+            {creditPackages.length === 0 && !tenCreditPackage ? (
+              <div className="text-center py-14 rounded-3xl bg-white border border-gray-100">
+                <h3 className="font-bold text-lg">
+                  Packages are unavailable right now
+                </h3>
+                <p className="text-gray-500 text-sm mt-1">
+                  Please check back shortly or contact support.
+                </p>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                {creditPackages.map((pkg) => (
+                  <article
+                    key={pkg.id}
+                    className={`relative flex flex-col rounded-3xl bg-white p-6 sm:p-7 border shadow-[0_8px_30px_rgba(50,20,35,0.06)] transition hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(80,30,55,0.14)] ${
+                      pkg.popular
+                        ? "border-[#8b4b6b] ring-2 ring-[#8b4b6b]/15"
+                        : "border-gray-200/70"
+                    }`}
+                  >
+                    {pkg.popular && (
+                      <span
+                        className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-bold text-white shadow-md"
+                        style={{ backgroundImage: BUTTON_GRADIENT }}
                       >
-                        {pkg.name.includes("Popular") ? (
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                        ) : pkg.name.includes("Premium") ? (
-                          <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                        ) : (
-                          <>
-                            <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z" />
-                            <path
-                              fillRule="evenodd"
-                              d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z"
-                              clipRule="evenodd"
-                            />
-                          </>
-                        )}
-                      </svg>
-                    </div>
-                    <h3 className="text-2xl font-serif font-semibold text-text-primary mb-2">
+                        Most popular
+                      </span>
+                    )}
+
+                    <h3 className="text-lg font-semibold text-gray-900">
                       {pkg.name}
                     </h3>
-                    <div className="mb-4">
-                      <span className="text-4xl font-bold text-primary">
+
+                    <div className="mt-4 flex items-baseline gap-2">
+                      <span className="text-4xl font-bold text-[#683039]">
                         {pkg.credits}
                       </span>
-                      <span className="text-text-secondary ml-1">Credits</span>
+                      <span className="text-gray-500">credits</span>
                     </div>
-                    <div className="mb-6">
-                      <span className="text-3xl font-bold text-text-primary">
-                        {formatPrice(pkg.price)}
-                      </span>
-                      {pkg.bonus > 0 && (
-                        <div className="text-sm text-success-600 font-medium">
-                          +{pkg.bonus} Bonus Credits
-                        </div>
-                      )}
-                      {/* <div className="text-xs text-text-secondary">
-                        ${pkg.pricePerCredit} per credit
-                      </div> */}
-                    </div>
-                  </div>
+                    {pkg.bonus > 0 && (
+                      <p className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-emerald-600">
+                        <Sparkles className="w-4 h-4" />+{pkg.bonus} bonus
+                        credits
+                      </p>
+                    )}
 
-                  <ul className="space-y-3 mb-8">
-                    {pkg.features.map((feature, idx) => (
-                      <li key={idx} className="flex items-center space-x-3">
-                        <svg
-                          className="w-5 h-5 text-success-500"
-                          fill="currentColor"
-                          viewBox="0 0 20 20"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                        <span className="text-text-secondary">{feature}</span>
+                    <p className="mt-5 text-3xl font-bold text-gray-900">
+                      {formatPrice(pkg.price)}
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-sm text-gray-600 flex-1">
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-emerald-500" />
+                        {pkg.credits + pkg.bonus} messages
                       </li>
-                    ))}
-                  </ul>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-emerald-500" />
+                        Added to your balance instantly
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-4 h-4 text-emerald-500" />
+                        One-time payment
+                      </li>
+                    </ul>
 
-                  <button
-                    className={`btn-primary w-full justify-center ${
-                      pkg.name.includes("Premium")
-                        ? "bg-secondary hover:bg-secondary-600"
-                        : ""
-                    }`}
-                    onClick={() =>
-                      handlePurchase({
-                        id: pkg.id,
-                        name: `${pkg.name} Package`,
-                        price: pkg.price,
-                        credits: pkg.credits + pkg.bonus,
-                        type: "credit_package",
-                      })
-                    }
-                  >
-                    Purchase {pkg.name}
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <button
+                      className="mt-6 w-full h-12 rounded-2xl text-white font-semibold shadow-md hover:shadow-lg active:scale-[0.98] transition"
+                      style={{ backgroundImage: BUTTON_GRADIENT }}
+                      onClick={() =>
+                        handlePurchase({
+                          id: pkg.id,
+                          name: `${pkg.name} Package`,
+                          price: pkg.price,
+                          credits: pkg.credits + pkg.bonus,
+                          type: "credit_package",
+                        })
+                      }
+                    >
+                      Buy {pkg.name}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
 
-            {/* 10-Credit Package Section - Separated Below Main Grid */}
+            {/* Starter package */}
             {tenCreditPackage && (
-              <div className="card text-center border border-gray-20 rounded-lg max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-6">
-                <div className="p-8 max-w-2xl mx-auto">
-                  <h3 className="text-3xl font-serif font-semibold text-black mb-4">
-                    Start Small, Test Premium Features
-                  </h3>
-                  <p className="text-text-secondary mb-6">
-                    Get {tenCreditPackage.credits} credits to test any premium
-                    feature. Perfect for trying out the platform before
-                    committing to larger packages.
+              <div className="mt-8 rounded-3xl border border-gray-200/70 bg-white p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5 shadow-[0_8px_30px_rgba(50,20,35,0.05)]">
+                <div>
+                  <h3 className="text-xl font-semibold">Just want to try it?</h3>
+                  <p className="text-gray-500 mt-1 text-sm">
+                    Get {tenCreditPackage.credits} credits for{" "}
+                    {formatPrice(tenCreditPackage.price)} and send your first
+                    messages.
                   </p>
-
-                  <div className="flex items-center justify-center gap-4 mb-6">
-                    <div className="text-center">
-                      <div className="text-4xl font-bold text-primary">
-                        {tenCreditPackage.credits}
-                      </div>
-                      <div className="text-sm text-text-secondary">Credits</div>
-                    </div>
-                    <div className="text-2xl font-bold text-black">
-                      {formatPrice(tenCreditPackage.price)}
-                    </div>
-                    {/* <div className="text-sm text-text-secondary">
-                      ${tenCreditPackage.pricePerCredit} per credit
-                    </div> */}
-                  </div>
-
-                  <button
-                    className="btn-primary"
-                    onClick={() =>
-                      handlePurchase({
-                        id: tenCreditPackage.id,
-                        name: `${tenCreditPackage.name} Package`,
-                        price: tenCreditPackage.price,
-                        credits:
-                          tenCreditPackage.credits + tenCreditPackage.bonus,
-                        type: "credit_package",
-                      })
-                    }
-                  >
-                    Purchase {tenCreditPackage.credits} Credits
-                  </button>
                 </div>
+                <button
+                  className="h-12 px-6 rounded-2xl font-semibold text-[#683039] border-2 border-[#683039]/20 hover:border-[#683039]/50 hover:bg-[#683039]/5 transition shrink-0"
+                  onClick={() =>
+                    handlePurchase({
+                      id: tenCreditPackage.id,
+                      name: `${tenCreditPackage.name} Package`,
+                      price: tenCreditPackage.price,
+                      credits:
+                        tenCreditPackage.credits + tenCreditPackage.bonus,
+                      type: "credit_package",
+                    })
+                  }
+                >
+                  Buy {tenCreditPackage.credits} credits
+                </button>
               </div>
             )}
           </div>
         </section>
 
-        {/* Premium Features Section */}
-        <section className="bg-surface">
-          <div className="relative min-h-[60vh] sm:min-h-[72vh] lg:min-h-screen flex items-center">
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
-              }}
-            />
-
-            <div className="relative z-10 w-full max-w-4xl mx-auto pt-8 sm:px-6 lg:px-8 text-center">
-              <div className="flex items-center justify-center gap-3 mb-4">
-                <span className="px-3 py-1 bg-yellow-500/20 text-yellow-300 text-xs font-semibold rounded-full border border-yellow-500/30">
-                  🚀 Coming Soon
-                </span>
-              </div>
-
-              <h2 className="text-4xl pt-8 sm:text-3xl md:text-5xl font-serif font-semibold gradient-text leading-tight mb-4">
-                Premium Features
-                <span className="text-primary"> Coming Soon</span>
-              </h2>
-
-              <p className="mx-auto text-xl text-text-secondary text-sm sm:text-base lg:text-lg text-white/90 max-w-3xl mb-8 leading-relaxed">
-                We're building exciting new features to help you connect better.
-                <span className="block text-sm text-white/70 mt-1">
-                  Stay tuned for updates!
-                </span>
-              </p>
-
-              {/* Feature Grid */}
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-                {/* Super Connections */}
-                <div className="card text-center hover:shadow-button-hover transition-all duration-300 relative overflow-hidden">
-                  <div className="absolute top-3 right-3">
-                    <span className="text-[10px] font-medium px-2.5 py-1 bg-yellow-500/20 text-yellow-300 rounded-full border border-yellow-500/30">
-                      Soon
-                    </span>
-                  </div>
-                  <div className="w-16 h-16 bg-error-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-error-500"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-text-primary mb-3">
-                    Super Connections
-                  </h3>
-                  <p className="text-text-secondary mb-4 text-sm">
-                    Stand out from the crowd. Super connections get 3x more
-                    responses.
-                  </p>
-                  <div className="text-sm text-primary font-medium">
-                    2 Credits per Super Connection
-                  </div>
-                  <div className="mt-4">
-                    <span className="inline-block px-4 py-2 bg-gray-200/20 text-gray-400 text-sm rounded-lg cursor-default">
-                      Coming Soon →
-                    </span>
-                  </div>
-                </div>
-
-                {/* Premium Messages */}
-                <div className="card text-center hover:shadow-button-hover transition-all duration-300 relative overflow-hidden">
-                  <div className="absolute top-3 right-3">
-                    <span className="text-[10px] font-medium px-2.5 py-1 bg-yellow-500/20 text-yellow-300 rounded-full border border-yellow-500/30">
-                      Soon
-                    </span>
-                  </div>
-                  <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-primary"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
-                      <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-text-primary mb-3">
-                    Premium Messages
-                  </h3>
-                  <p className="text-text-secondary mb-4 text-sm">
-                    Send rich media messages with photos and priority delivery.
-                  </p>
-                  <div className="text-sm text-primary font-medium">
-                    2 Credits per Message
-                  </div>
-                  <div className="mt-4">
-                    <span className="inline-block px-4 py-2 bg-gray-200/20 text-gray-400 text-sm rounded-lg cursor-default">
-                      Coming Soon →
-                    </span>
-                  </div>
-                </div>
-
-                {/* Profile Boost */}
-                <div className="card text-center hover:shadow-button-hover transition-all duration-300 relative overflow-hidden">
-                  <div className="absolute top-3 right-3">
-                    <span className="text-[10px] font-medium px-2.5 py-1 bg-yellow-500/20 text-yellow-300 rounded-full border border-yellow-500/30">
-                      Soon
-                    </span>
-                  </div>
-                  <div className="w-16 h-16 bg-secondary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-secondary"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V8.414l-4.293 4.293a1 1 0 01-1.414 0L8 10.414l-4.293 4.293a1 1 0 01-1.414-1.414l5-5a1 1 0 011.414 0L11 10.586 14.586 7H12z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-text-primary mb-3">
-                    Profile Boost
-                  </h3>
-                  <p className="text-text-secondary mb-4 text-sm">
-                    Get 10x more profile views for 30 minutes.
-                  </p>
-                  <div className="text-sm text-primary font-medium">
-                    5 Credits per Boost
-                  </div>
-                  <div className="mt-4">
-                    <span className="inline-block px-4 py-2 bg-gray-200/20 text-gray-400 text-sm rounded-lg cursor-default">
-                      Coming Soon →
-                    </span>
-                  </div>
-                </div>
-
-                {/* Advanced Filters */}
-                <div className="card text-center hover:shadow-button-hover transition-all duration-300 relative overflow-hidden">
-                  <div className="absolute top-3 right-3">
-                    <span className="text-[10px] font-medium px-2.5 py-1 bg-yellow-500/20 text-yellow-300 rounded-full border border-yellow-500/30">
-                      Soon
-                    </span>
-                  </div>
-                  <div className="w-16 h-16 bg-accent-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-accent-700"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M3 3a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V3z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-text-primary mb-3">
-                    Advanced Filters
-                  </h3>
-                  <p className="text-text-secondary mb-4 text-sm">
-                    Filter by education, lifestyle, interests, and goals.
-                  </p>
-                  <div className="text-sm text-primary font-medium">
-                    1 Credit per Search
-                  </div>
-                  <div className="mt-4">
-                    <span className="inline-block px-4 py-2 bg-gray-200/20 text-gray-400 text-sm rounded-lg cursor-default">
-                      Coming Soon →
-                    </span>
-                  </div>
-                </div>
-
-                {/* Read Receipts */}
-                <div className="card text-center hover:shadow-button-hover transition-all duration-300 relative overflow-hidden">
-                  <div className="absolute top-3 right-3">
-                    <span className="text-[10px] font-medium px-2.5 py-1 bg-yellow-500/20 text-yellow-300 rounded-full border border-yellow-500/30">
-                      Soon
-                    </span>
-                  </div>
-                  <div className="w-16 h-16 bg-success-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-success-600"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-text-primary mb-3">
-                    Read Receipts
-                  </h3>
-                  <p className="text-text-secondary mb-4 text-sm">
-                    Know when your messages are read and optimize timing.
-                  </p>
-                  <div className="text-sm text-primary font-medium">
-                    1 Credit per Conversation
-                  </div>
-                  <div className="mt-4">
-                    <span className="inline-block px-4 py-2 bg-gray-200/20 text-gray-400 text-sm rounded-lg cursor-default">
-                      Coming Soon →
-                    </span>
-                  </div>
-                </div>
-
-                {/* Rewind */}
-                <div className="card text-center hover:shadow-button-hover transition-all duration-300 relative overflow-hidden">
-                  <div className="absolute top-3 right-3">
-                    <span className="text-[10px] font-medium px-2.5 py-1 bg-yellow-500/20 text-yellow-300 rounded-full border border-yellow-500/30">
-                      Soon
-                    </span>
-                  </div>
-                  <div className="w-16 h-16 bg-warning-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-warning-600"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-text-primary mb-3">
-                    Rewind
-                  </h3>
-                  <p className="text-text-secondary mb-4 text-sm">
-                    Accidentally passed on someone? Rewind and get a second
-                    chance.
-                  </p>
-                  <div className="text-sm text-primary font-medium">
-                    3 Credits per Rewind
-                  </div>
-                  <div className="mt-4">
-                    <span className="inline-block px-4 py-2 bg-gray-200/20 text-gray-400 text-sm rounded-lg cursor-default">
-                      Coming Soon →
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Trust & Security Section */}
-        <section className="bg-surface">
-          <div className="relative min-h-[60vh] sm:min-h-[72vh] lg:min-h-screen flex items-center">
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(135deg, #683039 0%, #4a1c25 50%, #20070d 100%)",
-              }}
-            />
-            <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-serif font-semibold text-text-primary mt-16 mb-6">
-                Secure{" "}
-                <span className="gradient-text animate-pulse scale-110">&</span>{" "}
-                <span className="text-primary">Trusted</span>
-              </h2>
-              <p className="text-xl text-white max-w-3xl mx-auto mb-16">
-                Your payment information is protected with industry-leading
-                security measures.
-              </p>
-
-              <div className="grid md:grid-cols-4 gap-12 mb-12">
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-success-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-success-600"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="font-semibold text-white mb-2">
-                    SSL Encrypted
-                  </h3>
-                  <p className="text-sm text-white/80">
-                    256-bit encryption protects all transactions
-                  </p>
-                </div>
-
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-primary"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="font-semibold text-white mb-2">
-                    PCI Compliant
-                  </h3>
-                  <p className="text-sm text-white/80">
-                    Meets highest payment security standards
-                  </p>
-                </div>
-
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-secondary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-secondary"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z" />
-                      <path
-                        fillRule="evenodd"
-                        d="M18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="font-semibold text-white mb-2">
-                    No Hidden Fees
-                  </h3>
-                  <p className="text-sm text-white/80">
-                    Transparent pricing with no surprises
-                  </p>
-                </div>
-
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-accent-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-8 h-8 text-accent-700"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-8.293l-3-3a1 1 0 00-1.414 0l-3 3a1 1 0 001.414 1.414L9 9.414V13a1 1 0 102 0V9.414l1.293 1.293a1 1 0 001.414-1.414z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                  <h3 className="font-semibold text-white mb-2">Money Back</h3>
-                  <p className="text-sm text-white/80">
-                    30-day satisfaction guarantee
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-gradient-to-r from-primary-50 to-accent-50 rounded-lg p-8 max-w-4xl mx-auto">
-                <h2 className="text-center text-2xl font-bold my-6">
-                  <span className="text-white">
-                    Fun, flirty conversations with profiles from around the
-                    world.
-                  </span>
-                  <span className="text-primary">
-                    {" "}
-                    Your next chat is just a message away.
-                  </span>
-                </h2>
-              </div>
-              <div className="mt-6 pt-6 border-t border-primary/10">
-                <p className="text-sm text-white">
-                  <strong className="text-white">Customer Support:</strong>
-                  Need help? Contact our support team 24/7 at{" "}
-                  <a
-                    href="mailto:support@strippals.com"
-                    className="text-white hover:text-primary-300"
+        {/* How credits work */}
+        <section className="pb-12 sm:pb-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid sm:grid-cols-3 gap-4 sm:gap-6">
+              {[
+                {
+                  icon: MessageCircle,
+                  title: "1 credit = 1 message",
+                  text: "Every message you send uses one credit. Reading replies is free.",
+                },
+                {
+                  icon: Lock,
+                  title: "Secure checkout",
+                  text: "Payments are processed by our payment provider. We never store your card details.",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: "No subscription",
+                  text: "Each purchase is a one-time payment. Nothing renews automatically.",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="rounded-3xl bg-white border border-gray-200/70 p-6"
                   >
-                    support@StripPals.com{" "}
-                  </a>
-                  or call{" "}
-                  <a
-                    href="tel:+1-800-STRIP-PALS"
-                    className="text-white hover:text-primary-300"
-                  >
-                    1-800-STRIP-PALS
-                  </a>
-                </p>
-              </div>
+                    <div className="w-11 h-11 rounded-2xl bg-[#683039]/10 flex items-center justify-center mb-4">
+                      <Icon className="w-5 h-5 text-[#683039]" />
+                    </div>
+                    <h3 className="font-semibold">{item.title}</h3>
+                    <p className="text-sm text-gray-500 mt-1">{item.text}</p>
+                  </div>
+                );
+              })}
             </div>
+
+            <p className="mt-8 text-center text-sm text-gray-500 flex items-center justify-center gap-2 flex-wrap">
+              <Mail className="w-4 h-4" />
+              Questions about a payment? Email{" "}
+              <a
+                href="mailto:support@strippals.com"
+                className="font-semibold text-[#683039] hover:underline"
+              >
+                support@strippals.com
+              </a>
+            </p>
           </div>
         </section>
         {/* Payment Modal - Opens instantly */}
@@ -1078,63 +653,7 @@ function CreditStore() {
           </div>
         )}
 
-        <footer className="bg-text-primary text-white py-10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            {/* Logo & Name - Centered */}
-            <div className="flex justify-center mb-8">
-              <div className="flex items-center">
-                <img src={Logo} alt="StripPals" className="w-12 h-12" />
-                <span className="ml-2 text-xl font-serif font-semibold text-white">
-                  StripPals
-                </span>
-              </div>
-            </div>
-
-            {/* Legal Links Row */}
-            <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-white/70 mb-8">
-              <Link to="/protect" className="hover:text-white transition">
-                Protect our children!
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/terms" className="hover:text-white transition">
-                Terms of use
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/privacy" className="hover:text-white transition">
-                Privacy
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/cookies" className="hover:text-white transition">
-                Cookies
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/complaint" className="hover:text-white transition">
-                Complaint policy
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/dmca" className="hover:text-white transition">
-                DMCA
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/pricing" className="hover:text-white transition">
-                Pricing
-              </Link>
-              <span className="text-white/30">/</span>
-              <Link to="/contact" className="hover:text-white transition">
-                Contact
-              </Link>
-            </div>
-
-            {/* Informational Text */}
-
-            {/* Copyright */}
-            <div className="border-t border-white/10 pt-6 text-center">
-              <p className="text-white/50 text-xs">
-                stripPals.com © 2026 All rights reserved.
-              </p>
-            </div>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </>
   );

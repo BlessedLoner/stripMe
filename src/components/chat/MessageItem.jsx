@@ -4,13 +4,21 @@ export default function MessageItem({ message }) {
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
       <div
-        className={`max-w-[75%] px-4 py-2 rounded-2xl text-sm shadow
+        className={`max-w-[85%] sm:max-w-[70%] min-w-0 px-4 py-2.5 rounded-3xl text-[15px] break-words
           ${
             isUser
-              ? "bg-blue-600 text-white rounded-br-sm"
-              : "bg-gray-200 text-gray-900 rounded-bl-sm"
+              ? "text-white rounded-br-lg shadow-[0_6px_18px_rgba(125,63,97,0.25)]"
+              : "bg-white text-gray-800 rounded-bl-lg border border-gray-200/70 shadow-sm"
           }
         `}
+        style={
+          isUser
+            ? {
+                backgroundImage:
+                  "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
+              }
+            : undefined
+        }
       >
         {/* Image message */}
         {message.content_type === "image" ? (
@@ -23,7 +31,7 @@ export default function MessageItem({ message }) {
           <p className="whitespace-pre-wrap">{message.content}</p>
         )}
 
-        <div className="text-[10px] opacity-60 mt-1 text-right">
+        <div className="text-[11px] opacity-70 mt-1 text-right">
           {new Date(message.created_at).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",

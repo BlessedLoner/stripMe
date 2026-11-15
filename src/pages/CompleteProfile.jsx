@@ -256,9 +256,9 @@ export default function CompleteProfile() {
   // Show loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
+      <div className="min-h-screen bg-[#14060a] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#d4a574] mx-auto mb-4"></div>
           <p className="text-white/70">Loading your profile...</p>
         </div>
       </div>
@@ -266,8 +266,14 @@ export default function CompleteProfile() {
   }
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-4">
-      <div className="bg-black/90 backdrop-blur-sm rounded-2xl max-w-2xl w-full relative p-8 border border-white/20 max-h-[90vh] overflow-y-auto">
+    <div
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{
+        background:
+          "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.2), transparent 45%), linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
+      }}
+    >
+      <div className="bg-[#14060a]/80 backdrop-blur-xl rounded-3xl max-w-2xl w-full relative p-5 sm:p-8 border border-white/10 shadow-2xl max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="text-center mb-6">
           <div className="flex justify-center mb-4">

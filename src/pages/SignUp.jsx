@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo from "../assets/Logo.png";
+import SiteFooter from "../components/SiteFooter";
 import signimage1 from "../assets/home_img/signimage1.jpg";
 import { supabase } from "../lib/supabaseClient";
 import { COUNTRIES } from "../components/countries";
@@ -632,21 +633,26 @@ export default function SignUpPage() {
 
         {/* Header */}
         <div className="relative z-10">
-          <header className="fixed top-0 left-0 right-0 z-50">
+          <header className="fixed top-0 left-0 right-0 z-50 bg-[#14060a]/80 backdrop-blur-xl border-b border-white/10">
             <nav className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-between items-center h-16">
-                <div className="flex items-center">
-                  <Link to="/" className="flex items-center">
-                    <img src={Logo} alt="FlingPals" className="w-10 h-10" />
-                  </Link>
-                </div>
-                <div className="flex items-center">
-                  <span className="text-gray-200 text-sm mr-2">
+              <div className="flex justify-between items-center h-16 gap-3">
+                <Link to="/" className="flex items-center gap-2 shrink-0">
+                  <img src={Logo} alt="" className="w-9 h-9" />
+                  <span className="text-lg font-serif font-semibold text-[#f2d0a9]">
+                    StripPals
+                  </span>
+                </Link>
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline text-white/70 text-sm">
                     Already have an account?
                   </span>
                   <button
                     onClick={() => setShowSignIn(true)}
-                    className="text-primary hover:text-primary-400 font-medium transition-colors duration-300"
+                    className="h-9 px-4 rounded-full text-sm font-semibold text-white shadow-md"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
+                    }}
                   >
                     Sign In
                   </button>
@@ -856,10 +862,6 @@ export default function SignUpPage() {
                             </p>
                           </div>
                         </div>
-                        <p className="mt-8 text-sm text-gray-300 leading-relaxed">
-                          Some profiles are fictional and run by our team for
-                          entertainment, so meeting in person isn't possible.
-                        </p>
                       </div>
                     </div>
 
@@ -886,8 +888,7 @@ export default function SignUpPage() {
                               Join StripPals Today
                             </h1>
                             <p className="text-gray-200 text-sm">
-                              Flirty chat for adults. Some profiles are
-                              fictional and run by our team.
+                              Flirty chat for adults. Free to join.
                             </p>
                           </div>
 
@@ -1185,63 +1186,7 @@ export default function SignUpPage() {
             </div>
           </main>
 
-          {/* Footer - unchanged */}
-          <footer className="bg-text-primary text-white py-10">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-center mb-8">
-                <div className="flex items-center">
-                  <img src={Logo} alt="StripPals" className="w-12 h-12" />
-                  <span className="ml-2 text-xl font-serif font-semibold text-white">
-                    StripPals
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-white/70 mb-8">
-                <Link to="/protect" className="hover:text-white transition">
-                  Protect our children!
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/terms" className="hover:text-white transition">
-                  Terms of use
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/privacy" className="hover:text-white transition">
-                  Privacy
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/cookies" className="hover:text-white transition">
-                  Cookies
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/complaint" className="hover:text-white transition">
-                  Complaint policy
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/dmca" className="hover:text-white transition">
-                  DMCA
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/pricing" className="hover:text-white transition">
-                  Pricing
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/contact" className="hover:text-white transition">
-                  Contact
-                </Link>
-                <span className="text-white/30">/</span>
-                <Link to="/affiliates" className="hover:text-white transition">
-                  Affiliates
-                </Link>
-              </div>
-
-              <div className="border-t border-white/10 pt-6 text-center">
-                <p className="text-white/50 text-xs">
-                  stripPals.com © 2026 All rights reserved.
-                </p>
-              </div>
-            </div>
-          </footer>
+          <SiteFooter />
 
           {/* Sign In Modal */}
           {showSignIn && (

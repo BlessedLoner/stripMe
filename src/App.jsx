@@ -96,11 +96,7 @@ function AppRoutes() {
 
   return (
     <>
-      {!hideNav && (
-        <div className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-b border-primary/10">
-          <NavBar />
-        </div>
-      )}
+      {!hideNav && <NavBar />}
 
       <Routes>
         {/* ========================= */}
@@ -145,7 +141,6 @@ function AppRoutes() {
             </AuthGate>
           }
         />
-        // Add this route
         <Route
           path="/admin/cities"
           element={
@@ -189,7 +184,9 @@ function AppRoutes() {
           <Route
             index
             element={
-              <div className="p-6 text-gray-400">Select a conversation</div>
+              <div className="flex-1 flex items-center justify-center p-6 text-center text-gray-500 bg-[#fffafc]">
+                Select a conversation
+              </div>
             }
           />
 

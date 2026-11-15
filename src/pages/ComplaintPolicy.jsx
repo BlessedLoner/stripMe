@@ -4,7 +4,7 @@ import LegalPageLayout from "./LegalPageLayout";
 export default function ComplaintPolicy() {
   return (
     <LegalPageLayout>
-      <div className="relative min-h-screen overflow-hidden">
+      <div className="relative">
         <h1 className="text-4xl text-white "> Complaint Policy</h1>
         <p className="text-white mt-2"> Last updated: May 10, 2026</p>
 

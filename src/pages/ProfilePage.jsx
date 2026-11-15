@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import SiteFooter from "../components/SiteFooter";
 
 // ----------------------------------------------------------------------
 // Normalize profile data from the database
@@ -10,9 +11,6 @@ function normalizeProfile(data) {
   if (!data) return null;
 
   const photos = Array.isArray(data.photos) ? data.photos.filter(Boolean) : [];
-
-  const previewImages =
-    photos.length > 0 ? photos : data.image_url ? [data.image_url] : [];
 
   return {
     id: data.id,
@@ -23,7 +21,8 @@ function normalizeProfile(data) {
 
     image_url: data.image_url ?? null,
 
-    previewImages: [data.image_url, ...photos].filter(Boolean),
+    // Main photo first, without repeating it if it's also in photos
+    previewImages: [...new Set([data.image_url, ...photos].filter(Boolean))],
 
     country: data.country ?? null,
     state: data.state ?? null,
@@ -65,6 +64,8 @@ export default function ProfilePage() {
   const [sendingFlirt, setSendingFlirt] = useState(null);
   const [showFlirtSuccess, setShowFlirtSuccess] = useState(false);
   const [lastFlirtConversationId, setLastFlirtConversationId] = useState(null);
+  const [startingChat, setStartingChat] = useState(false);
+  const [actionError, setActionError] = useState(null);
 
   // Current authenticated user (for chat)
   const [currentUser, setCurrentUser] = useState(null);
@@ -170,7 +171,6 @@ export default function ProfilePage() {
         if (error) throw error;
 
         if (!cancelled) {
-          console.log("🔥 FULL PROFILE:", data); // debug
           setMember(normalizeProfile(data));
         }
       } catch (err) {
@@ -350,12 +350,17 @@ export default function ProfilePage() {
         // Last resort: any active profile
         // --------------------------------------------------------------
         if (selectedProfiles.length < 12) {
-          const { data, error } = await supabase
+          let fallbackQuery = supabase
             .from("fictional_profiles")
             .select("*")
             .neq("id", member.id)
             .eq("is_deleted", false)
             .limit(50);
+
+          // Stay in the same country when we know it
+          if (country) fallbackQuery = fallbackQuery.ilike("country", country);
+
+          const { data, error } = await fallbackQuery;
 
           if (error) throw error;
 
@@ -474,7 +479,10 @@ export default function ProfilePage() {
       return;
     }
 
-    if (!member || !profile) return;
+    if (!member || !profile || startingChat) return;
+
+    setStartingChat(true);
+    setActionError(null);
 
     try {
       // 🔍 check existing conversation
@@ -508,6 +516,9 @@ export default function ProfilePage() {
       navigate(`/chat/${newConv.id}`);
     } catch (err) {
       console.error("Failed to start conversation:", err);
+      setActionError("We couldn't open the chat. Please try again.");
+    } finally {
+      setStartingChat(false);
     }
   };
   // --------------------------------------------------------------------
@@ -526,7 +537,6 @@ export default function ProfilePage() {
   const sendQuickFlirt = async (text) => {
     if (sendingFlirt) return; // Prevent multiple clicks
 
-    setSendingFlirt(text);
     if (!currentUser) {
       navigate("/sign-up", {
         state: { from: location.pathname },
@@ -535,6 +545,9 @@ export default function ProfilePage() {
     }
 
     if (!member || !profile) return;
+
+    setSendingFlirt(text);
+    setActionError(null);
 
     try {
       // Check credits first
@@ -594,6 +607,8 @@ export default function ProfilePage() {
 
         if (rpcError.message?.includes("Insufficient credits")) {
           setShowOutOfCreditsModal(true);
+        } else {
+          setActionError("Your message couldn't be sent. Please try again.");
         }
 
         return;
@@ -608,6 +623,7 @@ export default function ProfilePage() {
       // navigate(`/chat/${conversationId}`);
     } catch (err) {
       console.error("Quick flirt failed:", err);
+      setActionError("Your message couldn't be sent. Please try again.");
     } finally {
       setSendingFlirt(null);
     }
@@ -692,11 +708,21 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-[#09080a] text-white pt-16">
       {/* Premium hero */}
       <section className="relative min-h-[78vh] lg:min-h-[86vh] overflow-hidden">
-        <img
-          src={member.image_url}
-          alt={member.display_name}
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
+        {member.image_url ? (
+          <img
+            src={member.image_url}
+            alt={member.display_name}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        ) : (
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
+            }}
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#09080a] via-black/35 to-black/20" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-transparent to-transparent" />
 
@@ -723,12 +749,14 @@ export default function ProfilePage() {
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[78vh] lg:min-h-[86vh] flex items-end pb-10 sm:pb-14">
           <div className="w-full max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-xl border border-white/15 text-xs sm:text-sm text-white/80 mb-4">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              Profile
+              <span className="w-2 h-2 rounded-full bg-[#d4a574]" />
+              Member profile
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-none">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-none break-words">
               {member.display_name}
-              <span className="text-[#d4a574]">, {member.age}</span>
+              {member.age && (
+                <span className="text-[#d4a574]">, {member.age}</span>
+              )}
             </h1>
             {locationText && (
               <p className="mt-4 text-white/75 flex items-center gap-2 text-sm sm:text-base">
@@ -758,12 +786,13 @@ export default function ProfilePage() {
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
               <button
                 onClick={handleMessage}
-                className="sm:w-52 py-3.5 px-6 rounded-2xl font-semibold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+                disabled={startingChat || (currentUser && !profile)}
+                className="sm:min-w-52 py-3.5 px-6 rounded-2xl font-semibold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-60 disabled:cursor-wait disabled:hover:translate-y-0"
                 style={{
                   backgroundImage: "linear-gradient(135deg,#8b4b6b,#d4a574)",
                 }}
               >
-                Message {member.display_name}
+                {startingChat ? "Opening chat…" : `Message ${member.display_name}`}
               </button>
               <button
                 onClick={() =>
@@ -784,6 +813,22 @@ export default function ProfilePage() {
         id="profile-details"
         className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-20"
       >
+        {actionError && (
+          <div
+            role="alert"
+            className="mt-4 mb-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200 flex items-center justify-between gap-4"
+          >
+            <span>{actionError}</span>
+            <button
+              onClick={() => setActionError(null)}
+              className="text-red-200/70 hover:text-red-100"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Quick flirt */}
         <section className="-mt-1 relative z-20 rounded-3xl border border-white/10 bg-[#111013]/95 backdrop-blur-xl p-5 sm:p-6 shadow-2xl">
           <div className="flex flex-col lg:flex-row lg:items-center gap-5">
@@ -937,20 +982,24 @@ export default function ProfilePage() {
                   className="text-left group rounded-2xl overflow-hidden border border-white/10 bg-white/[0.035] hover:border-white/20 transition"
                 >
                   <div className="relative overflow-hidden">
-                    <img
-                      src={
-                        profile.image_url ||
-                        "https://via.placeholder.com/400x500?text=Profile"
-                      }
-                      alt={profile.display_name}
-                      loading="lazy"
-                      className="w-full h-56 sm:h-72 object-cover transition duration-500 group-hover:scale-105"
-                    />
+                    {profile.image_url ? (
+                      <img
+                        src={profile.image_url}
+                        alt={profile.display_name}
+                        loading="lazy"
+                        className="w-full h-56 sm:h-72 object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-56 sm:h-72 flex items-center justify-center bg-white/5 text-4xl text-white/30">
+                        ♡
+                      </div>
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
                   </div>
                   <div className="p-4">
                     <h3 className="font-semibold truncate">
-                      {profile.display_name}, {profile.age}
+                      {profile.display_name}
+                      {profile.age ? `, ${profile.age}` : ""}
                     </h3>
                     <p className="text-white/45 text-xs mt-1 truncate">
                       {[profile.city, profile.state]
@@ -968,6 +1017,8 @@ export default function ProfilePage() {
           )}
         </section>
       </main>
+
+      <SiteFooter />
 
       {showFlirtSuccess && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">

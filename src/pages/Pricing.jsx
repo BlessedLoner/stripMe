@@ -1,107 +1,123 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import LegalPageLayout from "./LegalPageLayout";
+import { supabase } from "../lib/supabaseClient";
+
+const formatPrice = (price) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+    price,
+  );
 
 export default function Pricing() {
+  const [packages, setPackages] = useState(null);
+
+  // Show the same packages as the credit store, straight from the database
+  useEffect(() => {
+    let active = true;
+
+    supabase
+      .from("credit_packages")
+      .select("id, name, credits, bonus_credits, price_usd")
+      .eq("active", true)
+      .order("credits", { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return;
+        setPackages(error ? [] : data || []);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <LegalPageLayout>
-      <div className="relative min-h-screen overflow-hidden">
-        <h1 className="text-4xl text-white "> Pricing</h1>
-        <p className="text-white mt-2"> Last updated: May 10, 2026</p>
+      <div className="relative">
+        <h1 className="text-4xl text-white">Pricing</h1>
 
-        <ol>
-          <li className="text-2xl text-white mt-4">Overview</li>
-          <p className="text-white mt-2">
-            StripPals.com offers a variety of subscription plans to suit
-            different preferences and needs. Our pricing is designed to provide
-            value while ensuring a high-quality experience for our users. Below
-            is an overview of our current subscription options:
-          </p>
+        <h2 className="text-2xl text-white mt-8">How it works</h2>
+        <p className="text-white/80 mt-2">
+          StripPals uses credits. Sending a message costs one credit. You buy
+          credits in packages from the{" "}
+          <Link to="/credits" className="text-[#f2d0a9] underline">
+            Credit Store
+          </Link>
+          . There is no subscription.
+        </p>
+        <ul className="list-disc list-inside text-white/80 mt-3 space-y-1">
+          <li>All payments are one-off and non-recurring.</li>
+          <li>All rates include VAT.</li>
+          <li>
+            We may change our packages and prices. The prices shown in the
+            Credit Store at the time you buy are the ones that apply.
+          </li>
+          <li>
+            The statutory cooling-off period cannot be claimed for this
+            entertainment service.
+          </li>
+        </ul>
 
-          <li className="text-2xl text-white mt-4">Subscription Plans</li>
-          <p className="text-white mt-2">
-            We offer the following subscription plans:
+        <h2 className="text-2xl text-white mt-8">Credit packages</h2>
+        {packages === null ? (
+          <p className="text-white/60 mt-3">Loading packages…</p>
+        ) : packages.length === 0 ? (
+          <p className="text-white/80 mt-3">
+            See the current packages and prices in the{" "}
+            <Link to="/credits" className="text-[#f2d0a9] underline">
+              Credit Store
+            </Link>
+            .
           </p>
-          <ul className="list-disc list-inside text-white mt-2">
-            <li>
-              Certain features of or our affiliated websites require a paid
-              subscription or the purchase of credits.
-            </li>
-            <li>
-              We believe in the power of freedom and choice. Therefore all
-              payments are one-off and non-recurring.
-            </li>
-            <li>All the rates are VAT included.</li>
-            <li>
-              We reserve the right to change our subscription plans and pricing
-              at any time. Any changes will be communicated to our users in
-              advance.
-            </li>
-            <li>
-              For the most up-to-date information on our subscription plans and
-              pricing, please visit our website:{" "}
-              <Link to="/credits" className="text-blue-500 underline">
-                Credit Store
-              </Link>{" "}
-              or contact our support team at support@strippals.com
-            </li>
-            <li>
-              {" "}
-              The statutory cooling-off period cannot be claimed for this
-              Entertainment Service.
-            </li>
-          </ul>
+        ) : (
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
+            <table className="w-full text-left text-white text-sm sm:text-base">
+              <thead className="bg-white/5 text-white/70">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Package</th>
+                  <th className="px-4 py-3 font-semibold">Credits</th>
+                  <th className="px-4 py-3 font-semibold">Price</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {packages.map((pkg) => (
+                  <tr key={pkg.id}>
+                    <td className="px-4 py-3">{pkg.name}</td>
+                    <td className="px-4 py-3">
+                      {pkg.credits}
+                      {pkg.bonus_credits > 0 && (
+                        <span className="text-[#f2d0a9]">
+                          {" "}
+                          + {pkg.bonus_credits} bonus
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {formatPrice(Number(pkg.price_usd))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-          <table className="text-white mt-4">
-            <thead>
-              <tr>
-                <th className="border border-white p-2">Credits</th>
-                <th className="border border-white p-2">Price</th>
-                <th className="border border-white p-2">Price per Credit</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="border border-white p-2">10</td>
-                <td className="border border-white p-2">$15</td>
-                <td className="border border-white p-2">$1.5</td>
-              </tr>
-              <tr>
-                <td className="border border-white p-2">25</td>
-                <td className="border border-white p-2">$35</td>
-                <td className="border border-white p-2">$1.4</td>
-              </tr>
-              <tr>
-                <td className="border border-white p-2">50</td>
-                <td className="border border-white p-2">$65</td>
-                <td className="border border-white p-2">$1.3</td>
-              </tr>
-              <tr>
-                <td className="border border-white p-2">100</td>
-                <td className="border border-white p-2">$120</td>
-                <td className="border border-white p-2">$1.2</td>
-              </tr>
-              <tr>
-                <td className="border border-white p-2">200</td>
-                <td className="border border-white p-2">$220</td>
-                <td className="border border-white p-2">$1.1</td>
-              </tr>
-            </tbody>
-          </table>
-          <li className="text-2xl text-white mt-4">Payment Methods</li>
-          <p className="text-white mt-2">
-            We accept a variety of payment methods to make it easy for our users
-            to manage their subscriptions. These include:
-          </p>
-          <ul className="list-disc list-inside text-white mt-2">
-            <li>Credit and debit cards (Visa, MasterCard, American Express)</li>
-            <li>PayPal</li>
-            <li>Cryptocurrency (Bitcoin, Ethereum, etc.)</li>
-            <li>
-              Other payment methods may be available depending on your location.
-            </li>
-          </ul>
-        </ol>
+        <h2 className="text-2xl text-white mt-8">Payment methods</h2>
+        <p className="text-white/80 mt-2">
+          We accept Visa and Mastercard debit and credit cards. Payments are
+          processed securely by our payment provider, and we never store your
+          card details.
+        </p>
+
+        <p className="text-white/80 mt-6">
+          Questions about billing? Email{" "}
+          <a
+            href="mailto:support@strippals.com"
+            className="text-[#f2d0a9] underline"
+          >
+            support@strippals.com
+          </a>
+          .
+        </p>
       </div>
     </LegalPageLayout>
   );

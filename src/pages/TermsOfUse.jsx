@@ -6,7 +6,7 @@ import LegalPageLayout from "./LegalPageLayout";
 export default function TermsOfUse() {
   return (
     <LegalPageLayout>
-      <main className="relative min-h-screen overflow-hidden">
+      <main className="relative">
         <h1 className="text-3xl text-white">GENERAL TERMS AND CONDITIONS</h1>
         <p className="text-white mt-4">
           Welcome to StripPals! These General Terms and Conditions govern your

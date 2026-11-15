@@ -1,13 +1,12 @@
 // src/pages/Home.jsx
-import React, { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   MessageCircle,
   Coins,
   Lock,
   ShieldCheck,
   Sparkles,
-  Info,
 } from "lucide-react";
 import SlideingCard from "../components/SlideingCard";
 import SlidingCardTwo from "../components/SlidingCardTwo";
@@ -37,18 +36,10 @@ const getInitialDisclaimerState = () => {
 };
 
 function Home() {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const location = useLocation();
-
   // ✅ Initialize state with the result from localStorage check (no blinking!)
   const [showDisclaimer, setShowDisclaimer] = useState(
     getInitialDisclaimerState,
   );
-
-  // Close mobile menu on route change
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
 
   const handleConfirmAndContinue = () => {
     localStorage.setItem("disclaimerAgreed", "true");
@@ -64,10 +55,7 @@ function Home() {
     <>
       {/* Main Homepage Content - always rendered */}
       <main className="bg-background text-text-primary">
-        <header
-          className="fixed top-0 left-0 right-0 z-50"
-          aria-hidden={mobileOpen ? "false" : "false"}
-        >
+        <header className="fixed top-0 left-0 right-0 z-50 bg-[#14060a]/80 backdrop-blur-xl border-b border-white/10">
           <div
             className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-all duration-300`}
           >
@@ -78,8 +66,8 @@ function Home() {
               {/* Left: Logo */}
               <div className="flex items-center space-x-3">
                 <Link to="/" className="inline-flex items-center">
-                  <img src={Logo} alt="StripPals" className="h-10 w-auto" />
-                  <span className="ml-2 text-lg gradient-text font-serif font-semibold text-white/90 hidden sm:inline">
+                  <img src={Logo} alt="" className="h-9 w-9" />
+                  <span className="ml-2 text-lg font-serif font-semibold text-[#f2d0a9]">
                     StripPals
                   </span>
                 </Link>
@@ -124,13 +112,9 @@ function Home() {
               <h1 className="text-4xl md:text-6xl font-serif font-semibold text-white mb-6 leading-tight">
                 Flirty conversations, whenever you want them.
               </h1>
-              <p className="text-lg md:text-xl text-white/85 mb-4 leading-relaxed">
+              <p className="text-lg md:text-xl text-white/85 mb-8 leading-relaxed">
                 StripPals is a chat site for adults. Browse profiles, pick who
                 you like, and enjoy fun, flirty conversations using credits.
-              </p>
-              <p className="text-sm text-white/60 mb-8 leading-relaxed">
-                Some profiles are fictional and run by our team for
-                entertainment, so meeting in person isn't possible.
               </p>
 
               {/* CTA Buttons */}
@@ -259,8 +243,8 @@ function Home() {
                     Pay-as-you-go credits — no subscription
                   </li>
                   <li className="flex items-start gap-3">
-                    <Info className="w-5 h-5 text-[#683039] mt-0.5 flex-shrink-0" />
-                    Some profiles are fictional and run by our team
+                    <ShieldCheck className="w-5 h-5 text-[#683039] mt-0.5 flex-shrink-0" />
+                    Private and secure messaging
                   </li>
                 </ul>
               </div>
@@ -523,38 +507,6 @@ function Home() {
                 </svg>
               </div>
 
-              {/* Discover */}
-              <div className="h-11 w-[72px] rounded-lg bg-black/30 border border-white/15 backdrop-blur-sm flex items-center justify-center shadow-md">
-                <svg
-                  viewBox="0 0 60 32"
-                  className="w-[58px] h-auto"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-label="Discover"
-                >
-                  <rect
-                    x="1"
-                    y="5"
-                    width="58"
-                    height="22"
-                    rx="4"
-                    fill="white"
-                  />
-                  <path
-                    d="M38 5h17a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H38z"
-                    fill="#F76B1C"
-                  />
-                  <text
-                    x="5"
-                    y="20"
-                    fontFamily="Arial, Helvetica, sans-serif"
-                    fontSize="7"
-                    fontWeight="700"
-                    fill="#222"
-                  >
-                    DISCOVER
-                  </text>
-                </svg>
-              </div>
             </div>
           </div>
         </footer>
