@@ -1,6 +1,7 @@
 // src/pages/admin/CityManagement.jsx
 import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { authFetch } from "../../lib/authFetch";
 
 const COUNTRIES = [
   { code: "US", name: "United States" },
@@ -40,7 +41,7 @@ export default function CityManagement() {
   const fetchStates = async () => {
     setLoading(true);
     try {
-      const res = await fetch(
+      const res = await authFetch(
         `https://operator-api-production-de23.up.railway.app/admin/states?country_code=${selectedCountry}`,
         {
           headers: {
@@ -65,7 +66,7 @@ export default function CityManagement() {
   const fetchCities = async (stateId) => {
     setLoadingCities((prev) => ({ ...prev, [stateId]: true }));
     try {
-      const res = await fetch(
+      const res = await authFetch(
         `https://operator-api-production-de23.up.railway.app/admin/cities?state_id=${stateId}`,
         {
           headers: {
@@ -105,7 +106,7 @@ export default function CityManagement() {
     }
 
     try {
-      const res = await fetch(
+      const res = await authFetch(
         "https://operator-api-production-de23.up.railway.app/admin/states",
         {
           method: "POST",
@@ -139,7 +140,7 @@ export default function CityManagement() {
     }
 
     try {
-      const res = await fetch(
+      const res = await authFetch(
         `https://operator-api-production-de23.up.railway.app/admin/states/${stateId}`,
         {
           method: "PUT",
@@ -171,7 +172,7 @@ export default function CityManagement() {
       return;
 
     try {
-      const res = await fetch(
+      const res = await authFetch(
         `https://operator-api-production-de23.up.railway.app/admin/states/${stateId}`,
         {
           method: "DELETE",
@@ -199,7 +200,7 @@ export default function CityManagement() {
     }
 
     try {
-      const res = await fetch(
+      const res = await authFetch(
         "https://operator-api-production-de23.up.railway.app/admin/cities",
         {
           method: "POST",
@@ -249,7 +250,7 @@ export default function CityManagement() {
         };
       });
 
-      const res = await fetch(
+      const res = await authFetch(
         "https://operator-api-production-de23.up.railway.app/admin/cities/bulk",
         {
           method: "POST",
@@ -279,7 +280,7 @@ export default function CityManagement() {
   // Edit City
   const handleEditCity = async (cityId, cityData) => {
     try {
-      const res = await fetch(
+      const res = await authFetch(
         `https://operator-api-production-de23.up.railway.app/admin/cities/${cityId}`,
         {
           method: "PUT",
@@ -312,7 +313,7 @@ export default function CityManagement() {
       return;
 
     try {
-      const res = await fetch(
+      const res = await authFetch(
         `https://operator-api-production-de23.up.railway.app/admin/cities/${cityId}`,
         {
           method: "DELETE",

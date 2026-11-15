@@ -197,7 +197,7 @@ function CreditStore() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${user.token}`, // Add auth token if needed
+            Authorization: `Bearer ${session?.access_token}`,
           },
           body: JSON.stringify({
             user_profile_id: profileData.id,

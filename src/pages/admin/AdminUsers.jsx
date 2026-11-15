@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { authFetch } from "../../lib/authFetch";
 import { useNavigate } from "react-router-dom";
 
 const ADMIN_API_URL = "https://operator-api-production-de23.up.railway.app";
@@ -38,7 +39,7 @@ export default function AdminUsers() {
     setError(null);
 
     try {
-      const response = await fetch(`${ADMIN_API_URL}/admin/users`);
+      const response = await authFetch(`${ADMIN_API_URL}/admin/users`);
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
