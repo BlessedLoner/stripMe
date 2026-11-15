@@ -15,7 +15,12 @@ const FOOTER_LINKS = [
 // Shared footer for the signed-in app and the legal pages
 export default function SiteFooter({ className = "" }) {
   return (
-    <footer className={`bg-[#14060a] text-white py-10 sm:py-12 ${className}`}>
+    <footer
+      className={`text-white py-10 sm:py-12 ${className}`}
+      style={{
+        background: "linear-gradient(135deg, #20070d 0%, #4a1c25 60%, #683039 100%)",
+      }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-center items-center mb-7">
           <img src={Logo} alt="" className="w-10 h-10" />

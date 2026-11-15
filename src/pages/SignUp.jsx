@@ -633,26 +633,21 @@ export default function SignUpPage() {
 
         {/* Header */}
         <div className="relative z-10">
-          <header className="fixed top-0 left-0 right-0 z-50 bg-[#14060a]/80 backdrop-blur-xl border-b border-white/10">
+          <header className="fixed top-0 left-0 right-0 z-50">
             <nav className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-between items-center h-16 gap-3">
-                <Link to="/" className="flex items-center gap-2 shrink-0">
-                  <img src={Logo} alt="" className="w-9 h-9" />
-                  <span className="text-lg font-serif font-semibold text-[#f2d0a9]">
-                    StripPals
-                  </span>
-                </Link>
-                <div className="flex items-center gap-2">
-                  <span className="hidden sm:inline text-white/70 text-sm">
+              <div className="flex justify-between items-center h-16">
+                <div className="flex items-center">
+                  <Link to="/" className="flex items-center">
+                    <img src={Logo} alt="StripPals" className="w-10 h-10" />
+                  </Link>
+                </div>
+                <div className="flex items-center">
+                  <span className="text-gray-200 text-sm mr-2">
                     Already have an account?
                   </span>
                   <button
                     onClick={() => setShowSignIn(true)}
-                    className="h-9 px-4 rounded-full text-sm font-semibold text-white shadow-md"
-                    style={{
-                      backgroundImage:
-                        "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)",
-                    }}
+                    className="text-primary hover:text-primary-400 font-medium transition-colors duration-300"
                   >
                     Sign In
                   </button>

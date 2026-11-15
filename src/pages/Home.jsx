@@ -55,7 +55,7 @@ function Home() {
     <>
       {/* Main Homepage Content - always rendered */}
       <main className="bg-background text-text-primary">
-        <header className="fixed top-0 left-0 right-0 z-50 bg-[#14060a]/80 backdrop-blur-xl border-b border-white/10">
+        <header className="fixed top-0 left-0 right-0 z-50">
           <div
             className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-all duration-300`}
           >
@@ -66,8 +66,8 @@ function Home() {
               {/* Left: Logo */}
               <div className="flex items-center space-x-3">
                 <Link to="/" className="inline-flex items-center">
-                  <img src={Logo} alt="" className="h-9 w-9" />
-                  <span className="ml-2 text-lg font-serif font-semibold text-[#f2d0a9]">
+                  <img src={Logo} alt="StripPals" className="h-10 w-auto" />
+                  <span className="ml-2 text-lg gradient-text font-serif font-semibold text-white/90 hidden sm:inline">
                     StripPals
                   </span>
                 </Link>
@@ -395,7 +395,13 @@ function Home() {
         </section>
 
         {/* Footer */}
-        <footer className="bg-text-primary text-white py-10">
+        <footer
+          className="text-white py-10"
+          style={{
+            background:
+              "linear-gradient(135deg, #20070d 0%, #4a1c25 60%, #683039 100%)",
+          }}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {/* Logo & Name - Centered */}
             <div className="flex justify-center mb-8">
