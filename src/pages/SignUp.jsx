@@ -658,12 +658,30 @@ export default function SignUpPage() {
 
           {/* Google Loading Overlay */}
           {googleLoading && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-              <div className="bg-black rounded-2xl p-8 text-center shadow-2xl max-w-sm w-full mx-4 border border-white/20">
-                <div className="w-16 h-16 mx-auto mb-4 relative">
-                  <div className="absolute inset-0 rounded-full bg-white/20 animate-ping"></div>
-                  <div className="relative bg-white rounded-full p-3">
-                    <svg className="w-10 h-10" viewBox="0 0 24 24">
+            <div
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-[#14060a]/80 backdrop-blur-md px-4 animate-fadeIn"
+              role="status"
+              aria-live="polite"
+            >
+              <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#2a0d16] to-[#14060a] p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,0.55)] animate-slideUp">
+                {/* soft glow */}
+                <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-[#d4a574]/20 blur-3xl" />
+
+                {/* Google logo inside a spinning gradient ring */}
+                <div className="relative mx-auto mb-6 h-24 w-24">
+                  <div
+                    className="absolute inset-0 rounded-full animate-spin"
+                    style={{
+                      background:
+                        "conic-gradient(from 0deg, transparent 0deg, #a95f78 120deg, #d4a574 240deg, transparent 360deg)",
+                      animationDuration: "1.1s",
+                      WebkitMask:
+                        "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px))",
+                      mask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px))",
+                    }}
+                  />
+                  <div className="absolute inset-[10px] flex items-center justify-center rounded-full bg-white shadow-lg">
+                    <svg className="h-9 w-9" viewBox="0 0 24 24" aria-hidden="true">
                       <path
                         fill="#4285F4"
                         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -683,13 +701,24 @@ export default function SignUpPage() {
                     </svg>
                   </div>
                 </div>
-                <div className="flex justify-center mb-4">
-                  <div className="w-10 h-10 border-4 border-white border-t-white rounded-full animate-spin"></div>
-                </div>
-                <h3 className="text-xl font-semibold text-white mb-2">
-                  Redirecting to Google
+
+                <h3 className="relative text-xl font-serif font-semibold text-white">
+                  Connecting to Google
                 </h3>
-                <p className="text-white/60 text-sm">Please wait a moment...</p>
+                <p className="relative mt-2 text-sm text-white/60">
+                  You'll be taken to Google to sign in securely.
+                </p>
+
+                {/* bouncing dots */}
+                <div className="relative mt-6 flex justify-center gap-1.5" aria-hidden="true">
+                  {[0, 150, 300].map((delay) => (
+                    <span
+                      key={delay}
+                      className="h-2 w-2 rounded-full bg-[#d4a574] animate-bounce"
+                      style={{ animationDelay: `${delay}ms` }}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           )}

@@ -106,6 +106,28 @@
   --animate-slideUp: slideUp 0.25s ease-out;
   --animate-slide-up: slideUp 0.25s ease-out;
   --animate-slide-in: slideIn 0.25s ease-out;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-drift: drift 18s ease-in-out infinite;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-14px);
+    }
+  }
+
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+    50% {
+      transform: translate(40px, -30px) scale(1.1);
+    }
+  }
 
   @keyframes fadeIn {
     from {

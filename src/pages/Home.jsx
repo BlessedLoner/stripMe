@@ -8,14 +8,22 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import SlideingCard from "../components/SlideingCard";
-import SlidingCardTwo from "../components/SlidingCardTwo";
 import Logo from "../assets/Logo.png";
 import newhome1 from "../assets/home_img/newhome1.jpg";
 import strippals1 from "../assets/home_img/strippals1.jpg";
 import specialImg from "../assets/home_img/found_love.jpeg";
 
 const BRAND_GRADIENT = "linear-gradient(to right, #683039, #f7d1aa)";
+
+// Decorative chat bubbles floating around the final call to action
+const CTA_BUBBLES = [
+  { text: "Hey you 👋", position: "top-[4%] left-[6%] md:top-[12%]", delay: "0s", mobile: true },
+  { text: "You seem like fun 😉", position: "top-[22%] right-[7%]", delay: "-2s", mine: true },
+  { text: "Tell me about your day ☀️", position: "bottom-[18%] left-[9%]", delay: "-4s" },
+  { text: "Haha, I love that 😄", position: "bottom-[12%] right-[10%]", delay: "-1s", mine: true },
+  { text: "💕", position: "top-[48%] left-[18%]", delay: "-3s" },
+  { text: "✨", position: "top-[10%] right-[30%]", delay: "-5s" },
+];
 
 // ✅ Check localStorage BEFORE component renders (outside component)
 const getInitialDisclaimerState = () => {
@@ -338,59 +346,74 @@ function Home() {
           </div>
         </section>
 
-        {/* Final CTA - Ready to Find Your Perfect Match */}
-        <section
-          className="relative flex items-center justify-center overflow-hidden h-156"
-          style={{
-            backgroundImage: "linear-gradient(to right, #f5f3f0ff, #f7d1aaff)",
-          }}
-        >
-          <div className="absolute inset-0 z-0">
-            <SlideingCard />
-            <SlidingCardTwo />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary-900/80 via-secondary-800/70 to-accent-800/60" />
-          </div>
+        {/* Final CTA - animated chat bubbles */}
+        <section className="relative overflow-hidden py-24 sm:py-32 bg-gradient-to-br from-[#20070d] via-[#4a1c25] to-[#683039]">
+          {/* Slow glowing orbs */}
+          <div className="pointer-events-none absolute -top-24 -left-20 h-80 w-80 rounded-full bg-[#a95f78]/30 blur-3xl motion-safe:animate-drift" />
+          <div
+            className="pointer-events-none absolute -bottom-28 -right-16 h-96 w-96 rounded-full bg-[#d4a574]/25 blur-3xl motion-safe:animate-drift"
+            style={{ animationDelay: "-9s" }}
+          />
 
-          {/* Hero Content */}
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <div className="max-w-4xl mx-auto">
-              <h2 className="text-4xl md:text-5xl font-serif font-semibold text-white mb-6">
-                Ready to Start{" "}
-                <span className="text-accent-200 font-accent italic">
-                  Chatting?
-                </span>
-              </h2>
-              <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
-                Create your free profile, browse members, and send your first
-                message in minutes.
-              </p>
-
-              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                <Link
-                  to="/sign-up"
-                  state={{ openSignIn: true }}
-                  className="btn-primary bg-white text-primary hover:bg-accent-50 text-lg px-8 py-4 transform hover:scale-105 transition-all duration-300"
+          {/* Floating chat bubbles */}
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            {CTA_BUBBLES.map((bubble) => (
+              <div
+                key={bubble.text}
+                className={`absolute ${bubble.position} ${bubble.mobile ? "" : "hidden md:block"}`}
+              >
+                <div
+                  className={`motion-safe:animate-float rounded-2xl px-4 py-2.5 text-sm shadow-lg backdrop-blur-md ${
+                    bubble.mine
+                      ? "rounded-br-sm text-white"
+                      : "rounded-bl-sm bg-white/10 border border-white/15 text-white/85"
+                  }`}
                   style={{
-                    backgroundImage:
-                      "linear-gradient(to right, #f5f3f0ff, #f7d1aaff)",
+                    animationDelay: bubble.delay,
+                    ...(bubble.mine ? { backgroundImage: BRAND_GRADIENT } : {}),
                   }}
                 >
-                  Create Free Account
-                </Link>
-
-                <a
-                  href="#how-it-works"
-                  className="text-white hover:text-accent-200 font-medium transition-colors duration-300"
-                >
-                  Learn How It Works →
-                </a>
+                  {bubble.text}
+                </div>
               </div>
+            ))}
+          </div>
 
-              {/* Final Trust Indicator */}
-              <div className="mt-8 text-white/70 text-sm">
-                <p>Free to join • No subscription • Pay only for messages</p>
-              </div>
+          {/* Content */}
+          <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-medium text-white/80 mb-6">
+              <MessageCircle className="w-3.5 h-3.5" />
+              Your next conversation is waiting
+            </span>
+            <h2 className="text-4xl md:text-6xl font-serif font-semibold text-white mb-6 leading-tight">
+              Ready to Start{" "}
+              <span className="text-[#f2d0a9] font-accent italic">Chatting?</span>
+            </h2>
+            <p className="text-lg md:text-xl text-white/80 mb-10 max-w-2xl mx-auto">
+              Create your free profile, browse members, and send your first
+              message in minutes.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+              <Link
+                to="/sign-up"
+                state={{ openSignIn: true }}
+                className="inline-flex items-center gap-2 rounded-full px-8 py-4 text-lg font-semibold text-[#4a1c25] bg-gradient-to-r from-[#fdf7f2] to-[#f2d0a9] shadow-[0_10px_30px_rgba(212,165,116,0.35)] hover:scale-105 transition-transform duration-300"
+              >
+                Create Free Account
+              </Link>
+
+              <a
+                href="#how-it-works"
+                className="text-white/85 hover:text-white font-medium transition-colors duration-300"
+              >
+                Learn How It Works →
+              </a>
             </div>
+
+            <p className="mt-10 text-white/60 text-sm">
+              Free to join • No subscription • Pay only for messages
+            </p>
           </div>
         </section>
 
