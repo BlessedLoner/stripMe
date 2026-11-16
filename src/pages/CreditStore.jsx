@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import {
   Coins,
   Check,
@@ -12,20 +12,8 @@ import { supabase } from "../lib/supabaseClient"; // Assuming you have Supabase 
 import { useAuth } from "../context/AuthContext"; // Assuming you have auth context
 import { LoveSpinner } from "../components/Spinner";
 import SiteFooter from "../components/SiteFooter";
-import { loadStripe } from "@stripe/stripe-js";
-import { Elements } from "@stripe/react-stripe-js";
-import StripePaymentForm from "../components/StripePaymentForm";
-
-// const stripePromise = loadStripe(
-//   import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY,
-// );
-
-const stripeKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
-
-console.log("Stripe key exists:", !!stripeKey);
-console.log("Stripe key prefix:", stripeKey?.slice(0, 7));
-
-const stripePromise = stripeKey ? loadStripe(stripeKey) : null;
+import PaystackCheckout from "../components/PaystackCheckout";
+import { verifyPayment } from "../lib/payments";
 
 const BUTTON_GRADIENT = "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)";
 
@@ -34,15 +22,9 @@ function CreditStore() {
   const [creditPackages, setCreditPackages] = useState([]);
   const [tenCreditPackage, setTenCreditPackage] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-
   const [selectedPackage, setSelectedPackage] = useState(null);
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const [clientSecret, setClientSecret] = useState(null);
-
-  const [paymentPackage, setPaymentPackage] = useState(null);
-  const [paymentLoading, setPaymentLoading] = useState(false);
+  // Result shown after returning from a bank redirect (3-D Secure etc.)
+  const [returnNotice, setReturnNotice] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [lastPurchaseDate, setLastPurchaseDate] = useState(null);
@@ -174,127 +156,19 @@ function CreditStore() {
     });
   };
 
-  // Stripe integration function
-  const buyCredits = async (packageId) => {
-    if (!user) {
-      alert("Please login to purchase credits");
-      return;
-    }
-
-    try {
-      // Get user profile ID
-      const { data: profileData, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("id")
-        .eq("user_id", user.id)
-        .single();
-
-      if (profileError) throw profileError;
-
-      const res = await fetch(
-        "https://operator-api-production-de23.up.railway.app/payments/create-session",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session?.access_token}`,
-          },
-          body: JSON.stringify({
-            user_profile_id: profileData.id,
-            package_id: packageId,
-          }),
-        },
-      );
-
-      const data = await res.json();
-
-      if (data.url) {
-        window.location.href = data.url; // redirect to Stripe
-      } else {
-        throw new Error("No payment URL received");
-      }
-    } catch (error) {
-      console.error("Error initiating purchase:", error);
-      alert("Failed to initiate purchase. Please try again.");
-    }
-  };
-
-  // ==========================================
-  // CREATE STRIPE PAYMENT INTENT
-  // ==========================================
-  const createPaymentIntent = async (packageId) => {
-    if (!user) {
-      throw new Error("Please login to purchase credits");
-    }
-
-    if (!session?.access_token) {
-      throw new Error("Your login session has expired. Please log in again.");
-    }
-
-    console.log("💳 Creating PaymentIntent for package:", packageId);
-
-    const res = await fetch(
-      "https://operator-api-production-de23.up.railway.app/payments/create-payment-intent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          package_id: packageId,
-        }),
-      },
-    );
-
-    const data = await res.json();
-
-    console.log("💳 PaymentIntent created:", {
-      success: data.success,
-      paymentIntentId: data.paymentIntentId,
-      package: data.package,
-    });
-
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to create payment");
-    }
-
-    if (!data.clientSecret) {
-      throw new Error("Payment client secret was not returned");
-    }
-
-    return data;
-  };
-
-  // Handle purchase button click
-  // const handlePurchase = async (product) => {
-  //   setSelectedProduct(product);
-
-  //   if (product.type === "credit_package") {
-  //     // Use Stripe for credit packages
-  //     await buyCredits(product.id);
-  //   } else if (product.type === "subscription") {
-  //     // Handle subscription purchase
-  //   }
-  // };
-
   const handlePurchase = (product) => {
-    if (!user) {
-      alert("Please login to purchase credits");
-      return;
-    }
-
-    if (!session?.access_token) {
+    if (!user || !session?.access_token) {
       alert("Your login session has expired. Please log in again.");
       return;
     }
 
-    // Just open the payment modal.
-    // DO NOT create a PaymentIntent here.
     setSelectedPackage(product);
     setShowPaymentModal(true);
-    setClientSecret(null);
-    setIsProcessingPayment(false);
+  };
+
+  const closePaymentModal = () => {
+    setShowPaymentModal(false);
+    setSelectedPackage(null);
   };
 
   // Format price display
@@ -323,32 +197,20 @@ function CreditStore() {
     initializeData();
   }, [user]);
 
-  // Check for successful payment return (when user returns from Stripe)
+  // If the payment provider sent the user back here (?reference=...),
+  // confirm the payment with our API before showing anything.
   useEffect(() => {
-    const checkPaymentStatus = async () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const sessionId = urlParams.get("session_id");
-      const success = urlParams.get("success");
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference") || params.get("trxref");
+    if (!reference) return;
 
-      if (sessionId && success === "true") {
-        // Refresh user balance after successful payment
-        await Promise.all([
-          fetchUserBalance(),
-          fetchLastPurchaseDate(), // 👈 refresh after purchase
-        ]);
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setReturnNotice({ status: "verifying" });
 
-        setShowSuccessModal(true);
-
-        // Clean URL
-        window.history.replaceState(
-          {},
-          document.title,
-          window.location.pathname,
-        );
-      }
-    };
-
-    checkPaymentStatus();
+    verifyPayment(reference).then(async (result) => {
+      setReturnNotice(result);
+      await Promise.all([fetchUserBalance(), fetchLastPurchaseDate()]);
+    });
   }, []);
 
   if (loading) {
@@ -393,6 +255,44 @@ function CreditStore() {
             </div>
           </div>
         </section>
+
+        {returnNotice && (
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+            <div
+              role="status"
+              className={`rounded-2xl border p-4 text-sm flex items-start justify-between gap-4 ${
+                returnNotice.status === "success"
+                  ? "bg-emerald-50 border-emerald-100 text-emerald-800"
+                  : returnNotice.status === "pending" ||
+                      returnNotice.status === "verifying"
+                    ? "bg-amber-50 border-amber-100 text-amber-800"
+                    : "bg-red-50 border-red-100 text-red-700"
+              }`}
+            >
+              <span>
+                {returnNotice.status === "verifying"
+                  ? "Confirming your payment…"
+                  : returnNotice.status === "success"
+                    ? `Payment complete. ${returnNotice.credits_added || ""} credits have been added to your balance.`
+                    : returnNotice.status === "pending"
+                      ? "Your payment is still processing. Credits will be added automatically once it's confirmed."
+                      : returnNotice.status === "abandoned"
+                        ? "Payment cancelled. You weren't charged."
+                        : returnNotice.error ||
+                          "Your payment didn't go through. Please try again."}
+              </span>
+              {returnNotice.status !== "verifying" && (
+                <button
+                  onClick={() => setReturnNotice(null)}
+                  className="opacity-60 hover:opacity-100"
+                  aria-label="Dismiss"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Packages */}
         <section className="py-12 sm:py-16">
@@ -571,84 +471,52 @@ function CreditStore() {
             </p>
           </div>
         </section>
-        {/* Payment Modal - Opens instantly */}
+        {/* Payment modal */}
         {showPaymentModal && selectedPackage && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fadeIn">
-            <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl animate-slideUp">
-              {/* Header */}
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 animate-fadeIn">
+            <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white p-6 shadow-2xl animate-slideUp">
               <div className="mb-5 flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">
-                    Purchase Credits
+                    Buy credits
                   </h2>
-                  <p className="text-sm text-gray-500">
-                    {selectedPackage.credits} credits • Secure payment
-                  </p>
+                  <p className="text-sm text-gray-500">Secure checkout</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowPaymentModal(false);
-                    setSelectedPackage(null);
-                    setClientSecret(null);
-                  }}
-                  className="text-2xl text-gray-500 hover:text-gray-900 transition-colors"
+                  onClick={closePaymentModal}
+                  className="w-9 h-9 rounded-full text-2xl text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                  aria-label="Close"
                 >
                   ×
                 </button>
               </div>
 
-              {/* Package Summary */}
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 mb-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-gray-900">
-                      {selectedPackage.name}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {selectedPackage.credits} credits
-                    </p>
-                  </div>
-                  <p className="text-lg font-bold text-gray-900">
-                    ${selectedPackage.price.toFixed(2)}
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 mb-5 flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-gray-900">
+                    {selectedPackage.name}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    {selectedPackage.credits} credits
                   </p>
                 </div>
+                <p className="text-lg font-bold text-gray-900">
+                  {formatPrice(selectedPackage.price)}
+                </p>
               </div>
 
-              {/* Stripe Payment Form - Only shows when clientSecret is ready */}
-              {/* Stripe Payment Form */}
-              <Elements
-                stripe={stripePromise}
-                options={{
-                  appearance: {
-                    theme: "stripe",
-                  },
+              <PaystackCheckout
+                packageInfo={selectedPackage}
+                onPaid={(balance) => {
+                  if (typeof balance === "number") setCurrentBalance(balance);
+                  fetchLastPurchaseDate();
                 }}
-              >
-                <StripePaymentForm
-                  packageInfo={selectedPackage}
-                  createPaymentIntent={createPaymentIntent}
-                  onSuccess={async (paymentIntent) => {
-                    console.log("✅ Payment completed:", paymentIntent?.id);
-
-                    setShowPaymentModal(false);
-                    setSelectedPackage(null);
-                    setClientSecret(null);
-
-                    // Give the webhook a moment to process
-                    // the successful payment before refreshing.
-                    setTimeout(async () => {
-                      await fetchUserBalance();
-                      await fetchLastPurchaseDate();
-                    }, 1500);
-                  }}
-                  onCancel={() => {
-                    setShowPaymentModal(false);
-                    setSelectedPackage(null);
-                    setClientSecret(null);
-                  }}
-                />
-              </Elements>
+                onClose={() => {
+                  closePaymentModal();
+                  fetchUserBalance();
+                }}
+              />
             </div>
           </div>
         )}
