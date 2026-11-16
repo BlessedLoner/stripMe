@@ -2,50 +2,37 @@ import React from "react";
 import "./Spinner.css";
 import Logo from "../assets/Logo.png";
 
+// Brand loader: the logo in a round badge with a spinning plum-to-gold
+// ring, a soft glow and a gentle heartbeat. `size` is "small" | "medium" |
+// "large" | "xlarge" or a number of pixels; `color` tints the ring and glow.
+const SIZES = { small: 40, medium: 64, large: 96, xlarge: 132 };
+
 export const LoveSpinner = ({
   size = "medium",
-  color = "#ff3e6c",
+  color,
   className = "",
   ariaLabel = "Loading",
 }) => {
-  const sizeMap = {
-    small: 40,
-    medium: 60,
-    large: 80,
-  };
+  const px = typeof size === "number" ? size : SIZES[size] || SIZES.medium;
 
-  const containerStyle = {
-    "--spinner-color": color,
-    "--spinner-size": `${sizeMap[size]}px`,
-  };
+  const style = { "--sp-size": `${px}px` };
+  if (color) style["--sp-accent"] = color;
 
   return (
     <div
-      className={`love-spinner-container ${className}`}
-      style={containerStyle}
+      className={`sp-loader ${className}`}
+      style={style}
       role="status"
       aria-label={ariaLabel}
       data-testid="love-spinner"
     >
-      <div className="love-spinner">
-        <img src={Logo} alt="StripPals" className="mx-auto w-24 h-24 mb-4" />
-
-        {[...Array(3)].map((_, i) => (
-          <div
-            key={`sparkle-${i}`}
-            className="love-spinner__sparkle"
-            style={{ "--sparkle-index": i }}
-          />
-        ))}
-
-        {[...Array(3)].map((_, i) => (
-          <div
-            key={`pulse-${i}`}
-            className="love-spinner__pulse-ring"
-            style={{ "--pulse-index": i }}
-          />
-        ))}
-      </div>
+      <span className="sp-loader__glow" aria-hidden="true" />
+      <span className="sp-loader__ring" aria-hidden="true" />
+      <span className="sp-loader__badge" aria-hidden="true">
+        <img src={Logo} alt="" className="sp-loader__logo" draggable="false" />
+      </span>
     </div>
   );
 };
+
+export default LoveSpinner;

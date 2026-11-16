@@ -1,53 +1,81 @@
-import React, { useEffect } from "react";
-import Logo from "../assets/Logo.png";
+import React, { useEffect, useState } from "react";
+import { LoveSpinner } from "../components/Spinner";
 import "./RedirectPage.css";
 
+// Shown while the app checks the login (AuthGate) and on /redirect.
+// After 5 seconds it continues to /sign-up, as before.
+const REDIRECT_MS = 5000;
+
+const MESSAGES = [
+  "Getting things ready for you",
+  "Setting up your experience",
+  "Almost there",
+];
+
 const RedirectPage = () => {
+  const [messageIndex, setMessageIndex] = useState(0);
+
   useEffect(() => {
     const redirectTimer = setTimeout(() => {
       window.location.href = "/sign-up";
-    }, 5000);
+    }, REDIRECT_MS);
 
-    return () => clearTimeout(redirectTimer);
+    const messageTimer = setInterval(() => {
+      setMessageIndex((i) => (i + 1) % MESSAGES.length);
+    }, 1700);
+
+    return () => {
+      clearTimeout(redirectTimer);
+      clearInterval(messageTimer);
+    };
   }, []);
 
   return (
-    <>
-      <main className="redirect-page min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary-700 to-secondary-800 text-white px-6">
-        <header className="flex flex-col items-center mb-8 pt-16">
-          <img
-            src={Logo}
-            alt="StripPals logo"
-            className="w-40 h-40 object-contain mb-4"
+    <main
+      className="rp-page fixed inset-0 z-[100] overflow-hidden flex items-center justify-center px-4 text-white"
+      style={{
+        background:
+          "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.18), transparent 45%), linear-gradient(135deg, #14060a 0%, #2a0b13 45%, #4a1c25 80%, #683039 100%)",
+      }}
+    >
+      {/* Slowly drifting lights */}
+      <span className="rp-orb rp-orb--plum" aria-hidden="true" />
+      <span className="rp-orb rp-orb--gold" aria-hidden="true" />
+      <span className="rp-orb rp-orb--rose" aria-hidden="true" />
+
+      <section className="rp-card relative z-10 w-full max-w-lg flex flex-col items-center text-center">
+        <LoveSpinner size={132} color="#c0708c" ariaLabel="Loading StripPals" />
+
+        <p className="mt-8 text-xs uppercase tracking-[0.3em] text-[#f2d0a9] font-semibold">
+          StripPals
+        </p>
+
+        <h1
+          key={messageIndex}
+          className="rp-message mt-3 min-h-[3.75rem] sm:min-h-0 text-2xl sm:text-3xl font-serif font-semibold leading-tight"
+          aria-live="polite"
+        >
+          {MESSAGES[messageIndex]}
+          <span className="rp-dots" aria-hidden="true">
+            <span>.</span>
+            <span>.</span>
+            <span>.</span>
+          </span>
+        </h1>
+
+        <p className="mt-2 text-sm text-white/60">This only takes a moment.</p>
+
+        <div
+          className="mt-8 h-1.5 w-56 max-w-full rounded-full bg-white/10 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            className="rp-progress h-full rounded-full"
+            style={{ animationDuration: `${REDIRECT_MS}ms` }}
           />
-          {/* <span className="logo text-3xl md:text-4xl font-serif font-semibold tracking-tight">
-            StripPals
-          </span> */}
-        </header>
-
-        <section className="loading-section flex flex-col items-center space-y-4">
-          <div className="spinner-container relative">
-            {/* Main spinning circle */}
-            <div
-              className="spinner w-16 h-16 rounded-full border-4 border-white/20 border-t-white animate-spin"
-              role="status"
-              aria-hidden="true"
-            ></div>
-
-            {/* Subtle pulse ring */}
-            <div
-              className="spinner-ring absolute inset-0 flex items-center justify-center"
-              aria-hidden="true"
-            ></div>
-          </div>
-
-          <div className="loading-text text-center text-base md:text-lg text-white/90">
-            <h3>Getting things ready for you...</h3>
-            <p>Taking you to the amazing experience</p>
-          </div>
-        </section>
-      </main>
-    </>
+        </div>
+      </section>
+    </main>
   );
 };
 
