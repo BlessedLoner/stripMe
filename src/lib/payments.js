@@ -1,5 +1,5 @@
 // Helpers for the credit checkout (talks to operator-api, never to the
-// payment provider directly; the secret key lives only on the server).
+// payment provider's API directly; secret keys live only on the server).
 import { authFetch } from "./authFetch";
 
 export const API_URL = (
@@ -7,38 +7,59 @@ export const API_URL = (
   "https://operator-api-production-de23.up.railway.app"
 ).replace(/\/$/, "");
 
-// Official Paystack Popup (InlineJS v2), loaded only when someone pays.
-const POPUP_SCRIPT = "https://js.paystack.co/v2/inline.js";
-let popupScriptPromise = null;
+// Official popup scripts, loaded only when someone pays.
+const POPUP_SCRIPTS = {
+  paystack: { src: "https://js.paystack.co/v2/inline.js", ready: () => window.PaystackPop },
+  flutterwave: { src: "https://checkout.flutterwave.com/v3.js", ready: () => window.FlutterwaveCheckout },
+};
+const scriptPromises = {};
 
-export function loadPopupScript() {
-  if (window.PaystackPop) return Promise.resolve();
-  if (popupScriptPromise) return popupScriptPromise;
+export function loadPopupScript(provider) {
+  const script = POPUP_SCRIPTS[provider];
+  if (!script) return Promise.reject(new Error("Unknown payment provider."));
+  if (script.ready()) return Promise.resolve();
+  if (scriptPromises[provider]) return scriptPromises[provider];
 
-  popupScriptPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = POPUP_SCRIPT;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      popupScriptPromise = null;
+  scriptPromises[provider] = new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = script.src;
+    el.async = true;
+    el.onload = () => resolve();
+    el.onerror = () => {
+      delete scriptPromises[provider];
       reject(new Error("Could not load the secure checkout."));
     };
-    document.head.appendChild(script);
+    document.head.appendChild(el);
   });
 
-  return popupScriptPromise;
+  return scriptPromises[provider];
 }
 
-export async function startCheckout(packageId) {
-  const res = await authFetch(`${API_URL}/payments/paystack/initialize`, {
+// Which gateway the server has switched on (PAYMENT_PROVIDER in Railway).
+let providerPromise = null;
+export function getPaymentProvider() {
+  if (!providerPromise) {
+    providerPromise = fetch(`${API_URL}/payments/checkout/provider`)
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data) => (data.provider === "flutterwave" ? "flutterwave" : "paystack"))
+      .catch(() => {
+        providerPromise = null;
+        return "paystack";
+      });
+  }
+  return providerPromise;
+}
+
+export async function startCheckout(provider, packageId) {
+  const res = await authFetch(`${API_URL}/payments/${provider}/initialize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ package_id: packageId }),
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.access_code) {
+  const ready = provider === "flutterwave" ? data.checkout : data.access_code;
+  if (!res.ok || !ready) {
     throw new Error(data.error || "Could not start the payment.");
   }
   return data;
@@ -48,13 +69,13 @@ export async function startCheckout(packageId) {
 // through. Retries a few times while the payment is still processing.
 export async function verifyPayment(
   reference,
-  { attempts = 5, delayMs = 3000 } = {},
+  { provider = "paystack", attempts = 5, delayMs = 3000 } = {},
 ) {
   let last = { status: "pending" };
 
   for (let i = 0; i < attempts; i++) {
     const res = await authFetch(
-      `${API_URL}/payments/paystack/verify/${encodeURIComponent(reference)}`,
+      `${API_URL}/payments/${provider}/verify/${encodeURIComponent(reference)}`,
     );
     const data = await res.json().catch(() => ({}));
 

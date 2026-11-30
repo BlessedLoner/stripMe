@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { Lock, CheckCircle2, Clock, XCircle, Loader2 } from "lucide-react";
-import { loadPopupScript, startCheckout, verifyPayment } from "../lib/payments";
+import {
+  getPaymentProvider,
+  loadPopupScript,
+  startCheckout,
+  verifyPayment,
+} from "../lib/payments";
 
 const BUTTON_GRADIENT = "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)";
 
 const formatPrice = (price) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(price);
 
-// Payment step inside the credit store's modal.
+// Payment step inside the credit store's modal. Opens the popup of
+// whichever gateway the server has switched on (Paystack or Flutterwave).
 // phase: idle -> starting -> open -> verifying -> success | pending | failed | cancelled
-export default function PaystackCheckout({ packageInfo, onPaid, onClose }) {
+export default function PaymentCheckout({ packageInfo, onPaid, onClose }) {
   const [phase, setPhase] = useState("idle");
   const [message, setMessage] = useState("");
   const [creditsAdded, setCreditsAdded] = useState(0);
   const mounted = useRef(true);
+  const verifying = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -22,9 +29,12 @@ export default function PaystackCheckout({ packageInfo, onPaid, onClose }) {
     };
   }, []);
 
-  const finish = async (reference) => {
+  const finish = async (provider, reference) => {
+    if (verifying.current) return;
+    verifying.current = true;
     setPhase("verifying");
-    const result = await verifyPayment(reference);
+    const result = await verifyPayment(reference, { provider });
+    verifying.current = false;
     if (!mounted.current) return;
 
     if (result.status === "success") {
@@ -49,17 +59,36 @@ export default function PaystackCheckout({ packageInfo, onPaid, onClose }) {
     setMessage("");
 
     try {
+      const provider = await getPaymentProvider();
       const [data] = await Promise.all([
-        startCheckout(packageInfo.id),
-        loadPopupScript(),
+        startCheckout(provider, packageInfo.id),
+        loadPopupScript(provider),
       ]);
       if (!mounted.current) return;
 
       setPhase("open");
 
+      if (provider === "flutterwave") {
+        const modal = window.FlutterwaveCheckout({
+          ...data.checkout,
+          // Called when the payment completes (modal still open)
+          callback: () => {
+            modal?.close?.();
+            finish(provider, data.reference);
+          },
+          // Called when the window closes; `incomplete` is true if unpaid
+          onclose: (incomplete) => {
+            if (incomplete && mounted.current && !verifying.current) {
+              setPhase("cancelled");
+            }
+          },
+        });
+        return;
+      }
+
       const popup = new window.PaystackPop();
       popup.resumeTransaction(data.access_code, {
-        onSuccess: () => finish(data.reference),
+        onSuccess: () => finish(provider, data.reference),
         onCancel: () => {
           if (mounted.current) setPhase("cancelled");
         },

@@ -12,7 +12,7 @@ import { supabase } from "../lib/supabaseClient"; // Assuming you have Supabase 
 import { useAuth } from "../context/AuthContext"; // Assuming you have auth context
 import { LoveSpinner } from "../components/Spinner";
 import SiteFooter from "../components/SiteFooter";
-import PaystackCheckout from "../components/PaystackCheckout";
+import PaymentCheckout from "../components/PaymentCheckout";
 import { verifyPayment } from "../lib/payments";
 
 const BUTTON_GRADIENT = "linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574)";
@@ -197,17 +197,21 @@ function CreditStore() {
     initializeData();
   }, [user]);
 
-  // If the payment provider sent the user back here (?reference=...),
-  // confirm the payment with our API before showing anything.
+  // If the payment provider sent the user back here (Paystack: ?reference=,
+  // Flutterwave: ?tx_ref=), confirm the payment with our API before
+  // showing anything. The URL's own "status" is never trusted.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const reference = params.get("reference") || params.get("trxref");
+    const flutterwaveRef = params.get("tx_ref");
+    const reference =
+      flutterwaveRef || params.get("reference") || params.get("trxref");
     if (!reference) return;
 
     window.history.replaceState({}, document.title, window.location.pathname);
     setReturnNotice({ status: "verifying" });
 
-    verifyPayment(reference).then(async (result) => {
+    const provider = flutterwaveRef ? "flutterwave" : "paystack";
+    verifyPayment(reference, { provider }).then(async (result) => {
       setReturnNotice(result);
       await Promise.all([fetchUserBalance(), fetchLastPurchaseDate()]);
     });
@@ -506,7 +510,7 @@ function CreditStore() {
                 </p>
               </div>
 
-              <PaystackCheckout
+              <PaymentCheckout
                 packageInfo={selectedPackage}
                 onPaid={(balance) => {
                   if (typeof balance === "number") setCurrentBalance(balance);
