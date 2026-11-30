@@ -271,32 +271,49 @@ export default function MembersFromDB() {
 
     async function fetchFiltered() {
       try {
-        let q = supabase
-          .from("fictional_profiles")
-          .select("*", { count: "exact" });
-
-        if (currentUser?.country) {
-          q = q.eq("country", currentUser.country);
-        }
-
-        q = q.eq("is_deleted", false);
-
-        if (filters.minAge != null) q = q.gte("age", filters.minAge);
-        if (filters.maxAge != null) q = q.lte("age", filters.maxAge);
-
         const search = sanitizeSearch(debouncedQuery || "");
-        if (search) {
-          const like = `%${search}%`;
-          q = q.or(`display_name.ilike.${like},bio.ilike.${like}`);
+
+        const buildQuery = () => {
+          let q = supabase.from("fictional_profiles").select("*");
+
+          if (currentUser?.country) {
+            q = q.eq("country", currentUser.country);
+          }
+
+          q = q.eq("is_deleted", false);
+
+          if (filters.minAge != null) q = q.gte("age", filters.minAge);
+          if (filters.maxAge != null) q = q.lte("age", filters.maxAge);
+
+          if (search) {
+            const like = `%${search}%`;
+            q = q.or(`display_name.ilike.${like},bio.ilike.${like}`);
+          }
+
+          // Stable order so batches never skip or repeat a profile
+          return q.order("id", { ascending: true });
+        };
+
+        // The database returns at most 1,000 rows per request, so load
+        // every matching profile in batches.
+        const BATCH_SIZE = 1000;
+        const MAX_BATCHES = 50;
+        let results = [];
+
+        for (let batch = 0; batch < MAX_BATCHES; batch++) {
+          const from = batch * BATCH_SIZE;
+          const { data, error: qErr } = await buildQuery().range(
+            from,
+            from + BATCH_SIZE - 1,
+          );
+
+          if (!mounted) return;
+          if (qErr) throw qErr;
+
+          const rows = Array.isArray(data) ? data : [];
+          results = results.concat(rows);
+          if (rows.length < BATCH_SIZE) break;
         }
-
-        const { data, count, error: qErr } = await q;
-
-        if (!mounted) return;
-        if (qErr) throw qErr;
-
-        let results = Array.isArray(data) ? data : [];
-        setTotalCount(count || 0);
 
         const normalize = (v) => v?.toLowerCase()?.trim();
         const userState = normalize(currentUser.state);
@@ -539,11 +556,6 @@ export default function MembersFromDB() {
         <div className="flex items-center justify-between gap-4 mb-5">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold">Members for you</h2>
-            {hasLoadedOnce && !error && (
-              <p className="text-sm text-gray-500 mt-0.5">
-                {totalCount} {totalCount === 1 ? "member" : "members"}
-              </p>
-            )}
           </div>
           {activeFilterCount > 0 && (
             <button
