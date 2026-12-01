@@ -75,6 +75,8 @@ function AppRoutes() {
     "/sign-up",
     "/complete-profile", // ✅ Add this
     "/admin",
+    "/admin/users",
+    "/admin/cities",
     "/terms",
     "/privacy",
     "/cookies",

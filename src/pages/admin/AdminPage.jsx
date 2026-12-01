@@ -1,7 +1,45 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "../../lib/supabaseClient";
-import { useNavigate } from "react-router-dom";
 import LocationInput from "../../components/LocationInput";
+import {
+  Heart,
+  Globe2,
+  Shuffle,
+  Plus,
+  Search,
+  X,
+  Trash2,
+  UserRound,
+  MapPin,
+  Image as ImageIcon,
+  RotateCcw,
+  Pencil,
+  Loader2,
+  Sparkles,
+  Lock,
+  Upload,
+} from "lucide-react";
+import AdminLayout, {
+  Badge,
+  EmptyState,
+  ErrorBanner,
+  FormSection,
+  LoadingState,
+  Modal,
+  Pagination,
+} from "./AdminLayout";
+import {
+  PRIMARY_GRADIENT,
+  cardCls,
+  dangerBtnCls,
+  inputCls,
+  labelCls,
+  primaryBtnCls,
+  readOnlyCls,
+  secondaryBtnCls,
+  segmentCls,
+  textareaCls,
+} from "./adminUi";
 
 // Interest Options
 const INTEREST_OPTIONS = [
@@ -42,7 +80,6 @@ export default function AdminPage() {
   const [selectedCountry, setSelectedCountry] = useState("US");
   const [showDeleted, setShowDeleted] = useState(false);
   const [searchQuery, setSearchQuery] = useState(""); // NEW: Search state
-  const navigate = useNavigate();
 
   // Likes state
   const [likes, setLikes] = useState([]);
@@ -314,7 +351,7 @@ export default function AdminPage() {
       let query = supabase
         .from("fictional_profiles")
         .select("*", { count: "exact" })
-        .eq("is_deleted", false)
+        .eq("is_deleted", showDeleted) // Active or Deleted tab
         .eq("country", selectedCountry) // ✅ ADD THIS: Filter by selected country
         .order("created_at", { ascending: false });
 
@@ -422,13 +459,13 @@ export default function AdminPage() {
     return () => clearTimeout(timer);
   }, [searchQuery, selectedCountry]); // ✅ ADD selectedCountry as dependency
 
-  // Refetch when country changes
+  // Refetch when the country or the Active/Deleted tab changes
   useEffect(() => {
     if (selectedCountry) {
       setCurrentPage(1); // Reset to page 1
       fetchProfiles(1, searchQuery);
     }
-  }, [selectedCountry]); // ✅ Runs when country changes
+  }, [selectedCountry, showDeleted]); // ✅ Runs when country or tab changes
 
   // Handle form input changes
   function handleInputChange(e) {
@@ -645,8 +682,8 @@ export default function AdminPage() {
       return;
     }
 
-    const interestsArray = formData.interests
-      ?.split(",")
+    const interestsArray = String(formData.interests || "")
+      .split(",")
       .map((i) => i.trim())
       .filter(Boolean);
 
@@ -722,8 +759,8 @@ export default function AdminPage() {
       return;
     }
 
-    const interestsArray = formData.interests
-      ?.split(",")
+    const interestsArray = String(formData.interests || "")
+      .split(",")
       .map((i) => i.trim())
       .filter(Boolean);
 
@@ -883,665 +920,625 @@ export default function AdminPage() {
 
   // ---------- End Likes functions ----------
 
+  const countryName = COUNTRIES.find((c) => c.code === selectedCountry)?.name;
+  const heroGhostBtn =
+    "inline-flex items-center justify-center gap-2 h-11 px-4 rounded-2xl border border-white/15 bg-white/10 text-sm font-medium text-white transition hover:bg-white/20";
+
   return (
-    <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Country Header */}
-        <div className="bg-white rounded-lg shadow mb-8 overflow-x-auto">
-          <div className="flex flex-wrap items-center">
-            {COUNTRIES.map((country) => (
-              <button
-                key={country.code}
-                onClick={() => setSelectedCountry(country.code)}
-                className={`px-6 py-4 text-sm font-medium transition-colors ${
-                  selectedCountry === country.code
-                    ? "bg-primary"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                {country.name}
-              </button>
-            ))}
-            <div className="ml-auto flex items-center gap-2 px-4">
-              <button
-                onClick={() => setShowDeleted(false)}
-                className={`px-3 py-1.5 text-sm rounded-md transition ${
-                  !showDeleted
-                    ? "bg-blue-600 text-white"
-                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                }`}
-              >
-                Active
-              </button>
-              <button
-                onClick={() => setShowDeleted(true)}
-                className={`px-3 py-1.5 text-sm rounded-md transition ${
-                  showDeleted
-                    ? "bg-red-600 text-white"
-                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                }`}
-              >
-                Deleted
-              </button>
-            </div>
-            <button
-              onClick={() => navigate("/members")}
-              className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-gray-200 transition ml-2"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-5 h-5 text-gray-700"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
+    <AdminLayout
+      eyebrow="Admin · Profiles"
+      title={`${countryName || "Profiles"}${showDeleted ? " · Deleted" : ""}`}
+      subtitle="Create, edit and organise the profiles shown in each country."
+      actions={
+        !showDeleted && (
+          <>
+            <button onClick={openLikesCountryModal} className={heroGhostBtn}>
+              <Heart className="w-4 h-4" />
+              View likes
             </button>
-          </div>
+
+            <button
+              onClick={() => setShowStateNeighborsModal(true)}
+              className={heroGhostBtn}
+            >
+              <Globe2 className="w-4 h-4" />
+              State neighbours
+            </button>
+
+            <button
+              onClick={async () => {
+                const confirmed = window.confirm(
+                  "🔄 This will shuffle all profiles randomly.\n\n" +
+                    "Current page 1 profiles will be moved to the back,\n" +
+                    "and deeper profiles will come to the front.\n\n" +
+                    "Continue?",
+                );
+                if (!confirmed) return;
+
+                try {
+                  // Get all active profiles
+                  const { data: profiles, error: fetchError } = await supabase
+                    .from("fictional_profiles")
+                    .select("id")
+                    .eq("is_deleted", false);
+
+                  if (fetchError) throw fetchError;
+
+                  if (!profiles || profiles.length === 0) {
+                    alert("No profiles found to shuffle.");
+                    return;
+                  }
+
+                  // Shuffle using Fisher-Yates algorithm
+                  for (let i = profiles.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [profiles[i], profiles[j]] = [profiles[j], profiles[i]];
+                  }
+
+                  // Update each profile with new shuffle_order
+                  let updated = 0;
+                  for (let i = 0; i < profiles.length; i++) {
+                    const { error: updateError } = await supabase
+                      .from("fictional_profiles")
+                      .update({ shuffle_order: i + 1 })
+                      .eq("id", profiles[i].id);
+
+                    if (!updateError) updated++;
+                  }
+
+                  alert(`✅ Successfully shuffled ${updated} profiles!`);
+
+                  // Refresh the page
+                  window.location.reload();
+                } catch (err) {
+                  console.error("❌ Shuffle error:", err);
+                  alert("❌ Failed to shuffle: " + err.message);
+                }
+              }}
+              className={heroGhostBtn}
+            >
+              <Shuffle className="w-4 h-4" />
+              Shuffle
+            </button>
+
+            <button
+              onClick={openCreateModal}
+              className={primaryBtnCls}
+              style={PRIMARY_GRADIENT}
+            >
+              <Plus className="w-4 h-4" />
+              Add profile
+            </button>
+          </>
+        )
+      }
+      heroExtra={
+        <div className="flex gap-1 overflow-x-auto -mx-1 px-1 pb-1">
+          {COUNTRIES.map((country) => (
+            <button
+              key={country.code}
+              onClick={() => setSelectedCountry(country.code)}
+              className={`inline-flex items-center h-10 px-4 rounded-xl text-sm font-medium whitespace-nowrap transition ${
+                selectedCountry === country.code
+                  ? "bg-white text-[#683039] shadow-sm"
+                  : "text-white/70 hover:text-white hover:bg-white/10"
+              }`}
+            >
+              {country.name}
+            </button>
+          ))}
         </div>
-
-        {/* Header with Add button and Search */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-            Admin Panel —{" "}
-            {COUNTRIES.find((c) => c.code === selectedCountry)?.name}
-            {showDeleted && " (Deleted Profiles)"}
-          </h1>
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-            {/* NEW: Search Input */}
-            <div className="relative w-full sm:w-64">
-              <input
-                type="text"
-                placeholder="Search profiles..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="search-input w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-              <svg
-                className="absolute left-3 top-1/3 transform -translate-y-1/2 w-4 h-4 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+      }
+    >
+      {/* Toolbar: search + active/deleted */}
+      <div className={`${cardCls} p-3 sm:p-4 mb-6`}>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search by name, bio, city or state…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`search-input ${inputCls} pl-11 pr-11`}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                aria-label="Clear search"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-
-            {!showDeleted && (
-              <div className="flex gap-3">
-                <button
-                  onClick={openLikesCountryModal}
-                  className="bg-primary hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg shadow transition duration-200"
-                >
-                  ❤️ View Likes
-                </button>
-
-                <button
-                  onClick={() => setShowStateNeighborsModal(true)}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-black font-semibold py-2 px-4 rounded-lg shadow transition duration-200"
-                >
-                  🌎 State Neighbors
-                </button>
-
-                <button
-                  onClick={async () => {
-                    const confirmed = window.confirm(
-                      "🔄 This will shuffle all profiles randomly.\n\n" +
-                        "Current page 1 profiles will be moved to the back,\n" +
-                        "and deeper profiles will come to the front.\n\n" +
-                        "Continue?",
-                    );
-                    if (!confirmed) return;
-
-                    try {
-                      // Get all active profiles
-                      const { data: profiles, error: fetchError } =
-                        await supabase
-                          .from("fictional_profiles")
-                          .select("id")
-                          .eq("is_deleted", false);
-
-                      if (fetchError) throw fetchError;
-
-                      if (!profiles || profiles.length === 0) {
-                        alert("No profiles found to shuffle.");
-                        return;
-                      }
-
-                      // Shuffle using Fisher-Yates algorithm
-                      for (let i = profiles.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [profiles[i], profiles[j]] = [profiles[j], profiles[i]];
-                      }
-
-                      // Update each profile with new shuffle_order
-                      let updated = 0;
-                      for (let i = 0; i < profiles.length; i++) {
-                        const { error: updateError } = await supabase
-                          .from("fictional_profiles")
-                          .update({ shuffle_order: i + 1 })
-                          .eq("id", profiles[i].id);
-
-                        if (!updateError) updated++;
-                      }
-
-                      alert(`✅ Successfully shuffled ${updated} profiles!`);
-
-                      // Refresh the page
-                      window.location.reload();
-                    } catch (err) {
-                      console.error("❌ Shuffle error:", err);
-                      alert("❌ Failed to shuffle: " + err.message);
-                    }
-                  }}
-                  className="bg-primary hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg shadow transition duration-200"
-                >
-                  🔀 Shuffle Profiles
-                </button>
-
-                <button
-                  onClick={openCreateModal}
-                  className="bg-primary hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow transition duration-200"
-                >
-                  + Add Profile
-                </button>
-              </div>
+                <X className="w-4 h-4" />
+              </button>
             )}
           </div>
-        </div>
-
-        {/* Search results count */}
-        {/* Replace the existing search results count with this */}
-        {searchQuery && (
-          <div className="mb-4 text-sm text-gray-600">
-            Found {totalCount} profile{totalCount !== 1 ? "s" : ""} matching "
-            {searchQuery}"
-          </div>
-        )}
-
-        {/* Error message */}
-        {error && (
-          <div className="mb-6 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
-            <span className="block sm:inline">{error}</span>
+          <div className="inline-flex self-start sm:self-auto rounded-2xl bg-gray-50 p-1 gap-1">
             <button
-              className="absolute top-0 bottom-0 right-0 px-4 py-3"
-              onClick={() => setError(null)}
+              onClick={() => setShowDeleted(false)}
+              className={segmentCls(!showDeleted)}
             >
-              ×
+              Active
+            </button>
+            <button
+              onClick={() => setShowDeleted(true)}
+              className={segmentCls(showDeleted)}
+            >
+              <Trash2 className="w-4 h-4 mr-1.5" />
+              Deleted
             </button>
           </div>
-        )}
+        </div>
+      </div>
 
-        {/* Loading indicator */}
-        {loading && (
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          </div>
-        )}
+      {/* Search results count */}
+      {searchQuery && (
+        <p className="mb-4 text-sm text-gray-600">
+          Found <span className="font-semibold">{totalCount}</span> profile
+          {totalCount !== 1 ? "s" : ""} matching “{searchQuery}”
+        </p>
+      )}
 
-        {/* Profiles grid */}
-        {!loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredProfiles.length === 0 ? (
-              <div className="col-span-full text-center py-12 text-gray-500">
-                {searchQuery
-                  ? `No profiles found matching "${searchQuery}"`
+      {/* Error message */}
+      {error && <ErrorBanner onDismiss={() => setError(null)}>{error}</ErrorBanner>}
+
+      {/* Loading indicator */}
+      {loading && (
+        <div className={cardCls}>
+          <LoadingState label="Loading profiles…" />
+        </div>
+      )}
+
+      {/* Profiles grid */}
+      {!loading &&
+        (filteredProfiles.length === 0 ? (
+          <div className={cardCls}>
+            <EmptyState
+              icon={searchQuery ? Search : UserRound}
+              title={
+                searchQuery
+                  ? `No profiles match “${searchQuery}”`
                   : showDeleted
-                    ? `No deleted profiles for ${COUNTRIES.find((c) => c.code === selectedCountry)?.name}.`
-                    : `No active profiles found. Click "Add Profile" to create one.`}
-              </div>
-            ) : (
-              filteredProfiles.map((profile) => (
-                <div
-                  key={profile.id}
-                  className="bg-white rounded-lg shadow-md overflow-hidden transition transform hover:-translate-y-1 hover:shadow-lg"
-                >
+                    ? `No deleted profiles for ${countryName}`
+                    : "No active profiles yet"
+              }
+            >
+              {!searchQuery &&
+                !showDeleted &&
+                "Use “Add profile” to create the first one for this country."}
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            {filteredProfiles.map((profile) => (
+              <article
+                key={profile.id}
+                className={`${cardCls} overflow-hidden flex flex-col transition hover:-translate-y-0.5 hover:shadow-[0_14px_40px_rgba(50,20,35,0.10)]`}
+              >
+                <div className="relative aspect-[4/3] bg-gradient-to-br from-[#f7f2f5] to-[#f9efe3]">
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <ImageIcon className="w-8 h-8 text-[#8b4b6b]/30" />
+                  </div>
                   {profile.image_url && (
                     <img
                       src={profile.image_url}
                       alt={profile.display_name}
-                      className="w-full h-48 object-cover"
+                      className="relative w-full h-full object-cover"
                       onError={(e) => (e.target.style.display = "none")}
                     />
                   )}
-                  <div className="p-5">
-                    <h2 className="text-xl font-semibold text-gray-800 mb-2">
+                  {profile.profile_status && (
+                    <span className="absolute top-3 left-3">
+                      <Badge
+                        tone={
+                          profile.profile_status === "active"
+                            ? "green"
+                            : profile.profile_status === "pending"
+                              ? "amber"
+                              : "neutral"
+                        }
+                        className="shadow-sm"
+                      >
+                        {profile.profile_status}
+                      </Badge>
+                    </span>
+                  )}
+                </div>
+                <div className="p-4 sm:p-5 flex flex-col flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="text-lg font-semibold text-gray-900 truncate">
                       {profile.display_name}
                     </h2>
-                    <p className="text-gray-600 mb-1">Age: {profile.age}</p>
-                    <p className="text-gray-600 mb-1">
+                    {profile.age != null && (
+                      <Badge tone="plum">{profile.age}</Badge>
+                    )}
+                  </div>
+                  <p className="mt-1 flex items-start gap-1.5 text-sm text-gray-500">
+                    <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span className="min-w-0 break-words">
                       {profile.city && `${profile.city}, `}
                       {profile.state && `${profile.state}, `}
                       {profile.country}
-                    </p>
-                    <div className="flex justify-end space-x-3 mt-4">
-                      {showDeleted ? (
+                    </span>
+                  </p>
+                  <div className="mt-auto pt-4 flex gap-2">
+                    {showDeleted ? (
+                      <button
+                        onClick={() => restoreProfile(profile.id)}
+                        disabled={actionLoading}
+                        className={`${secondaryBtnCls} flex-1 h-10`}
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Restore
+                      </button>
+                    ) : (
+                      <>
                         <button
-                          onClick={() => restoreProfile(profile.id)}
+                          onClick={() => openEditModal(profile)}
                           disabled={actionLoading}
-                          className="px-3 py-1 text-sm bg-green-500 hover:bg-green-600 text-black rounded transition disabled:opacity-50"
+                          className={`${secondaryBtnCls} flex-1 h-10`}
                         >
-                          Restore
+                          <Pencil className="w-4 h-4" />
+                          Edit
                         </button>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => openEditModal(profile)}
-                            disabled={actionLoading}
-                            className="px-3 py-1 text-sm bg-yellow-500 hover:bg-yellow-600 text-black rounded transition disabled:opacity-50"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => deleteProfile(profile.id)}
-                            disabled={actionLoading}
-                            className="px-3 py-1 text-sm bg-red-500 hover:bg-red-600 text-black rounded transition disabled:opacity-50"
-                          >
-                            Delete
-                          </button>
-                        </>
-                      )}
-                    </div>
+                        <button
+                          onClick={() => deleteProfile(profile.id)}
+                          disabled={actionLoading}
+                          className={`${dangerBtnCls} h-10`}
+                          aria-label={`Delete ${profile.display_name}`}
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
-              ))
-            )}
+              </article>
+            ))}
           </div>
-        )}
+        ))}
 
-        {/* Pagination - Add this after the profiles grid */}
-        {!loading && !searchQuery && totalPages > 1 && (
-          <div className="flex justify-center items-center gap-2 mt-8 flex-wrap">
-            <button
-              onClick={() => {
-                setCurrentPage((p) => Math.max(1, p - 1));
-                fetchProfiles(currentPage - 1, searchQuery);
-              }}
-              disabled={currentPage === 1}
-              className="px-4 py-2 text-sm bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Previous
-            </button>
+      {/* Pagination */}
+      {!loading && !searchQuery && totalPages > 1 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPrev={() => {
+            setCurrentPage((p) => Math.max(1, p - 1));
+            fetchProfiles(currentPage - 1, searchQuery);
+          }}
+          onNext={() => {
+            setCurrentPage((p) => Math.min(totalPages, p + 1));
+            fetchProfiles(currentPage + 1, searchQuery);
+          }}
+          onPage={(pageNum) => {
+            setCurrentPage(pageNum);
+            fetchProfiles(pageNum, searchQuery);
+          }}
+        />
+      )}
 
-            <div className="flex gap-1">
-              {Array.from({ length: Math.min(totalPages, 10) }, (_, i) => {
-                let pageNum;
-                if (totalPages <= 10) {
-                  pageNum = i + 1;
-                } else if (currentPage <= 6) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 5) {
-                  pageNum = totalPages - 9 + i;
-                } else {
-                  pageNum = currentPage - 5 + i;
-                }
-
-                if (pageNum < 1 || pageNum > totalPages) return null;
-
-                return (
-                  <button
-                    key={pageNum}
-                    onClick={() => {
-                      setCurrentPage(pageNum);
-                      fetchProfiles(pageNum, searchQuery);
-                    }}
-                    className={`w-10 h-10 rounded-lg text-sm font-medium transition ${
-                      currentPage === pageNum
-                        ? "bg-primary text-white"
-                        : "bg-gray-100 hover:bg-gray-200 text-gray-700"
-                    }`}
-                  >
-                    {pageNum}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              onClick={() => {
-                setCurrentPage((p) => Math.min(totalPages, p + 1));
-                fetchProfiles(currentPage + 1, searchQuery);
-              }}
-              disabled={currentPage === totalPages}
-              className="px-4 py-2 text-sm bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Next
-            </button>
-          </div>
-        )}
-
-        {/* Show total count */}
-        {!loading && (
-          <div className="text-center text-sm text-gray-500 mt-4">
-            {searchQuery
-              ? `Found ${totalCount} profile${totalCount !== 1 ? "s" : ""} matching "${searchQuery}"`
-              : `Showing ${profiles.length} of ${totalCount} profiles`}
-          </div>
-        )}
-      </div>
+      {/* Show total count */}
+      {!loading && (
+        <p className="text-center text-sm text-gray-500 mt-4">
+          {searchQuery
+            ? `Found ${totalCount} profile${totalCount !== 1 ? "s" : ""} matching "${searchQuery}"`
+            : `Showing ${profiles.length} of ${totalCount} profiles`}
+        </p>
+      )}
 
       {/* Modal for Create/Edit with Private Photos */}
       {modalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold text-gray-900">
-                  {editingId ? "Edit Profile" : "Create New Profile"}
-                </h2>
-                <button
-                  onClick={closeModal}
-                  className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-                >
-                  ×
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Basic Info - Same as before */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Display Name *
-                    </label>
-                    <input
-                      type="text"
-                      name="display_name"
-                      value={formData.display_name}
-                      onChange={handleInputChange}
-                      required
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Name *
-                    </label>
-                    <input
-                      type="text"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleInputChange}
-                      required
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Age *
-                    </label>
-                    <input
-                      type="number"
-                      name="age"
-                      value={formData.age}
-                      onChange={handleInputChange}
-                      required
-                      min="18"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Gender
-                    </label>
-                    <input
-                      type="text"
-                      name="gender"
-                      value={formData.gender}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Status
-                    </label>
-                    <select
-                      name="profile_status"
-                      value={formData.profile_status}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      {STATUS_OPTIONS.map((status) => (
-                        <option key={status} value={status}>
-                          {status.charAt(0).toUpperCase() + status.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
+        <Modal
+          title={editingId ? "Edit profile" : "Create new profile"}
+          icon={editingId ? Pencil : Plus}
+          onClose={closeModal}
+          maxWidth="max-w-4xl"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={closeModal}
+                className={secondaryBtnCls}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="admin-profile-form"
+                disabled={actionLoading}
+                className={primaryBtnCls}
+                style={PRIMARY_GRADIENT}
+              >
+                {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {actionLoading
+                  ? "Saving..."
+                  : editingId
+                    ? "Update"
+                    : "Create"}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <ErrorBanner onDismiss={() => setError(null)}>{error}</ErrorBanner>
+          )}
+          <form
+            id="admin-profile-form"
+            onSubmit={handleSubmit}
+            className="space-y-5"
+          >
+            {/* Basic info */}
+            <FormSection title="Basic info" icon={UserRound}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Bio
-                  </label>
+                  <label className={labelCls}>Display name *</label>
+                  <input
+                    type="text"
+                    name="display_name"
+                    value={formData.display_name}
+                    onChange={handleInputChange}
+                    required
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Name *</label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    required
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Age *</label>
+                  <input
+                    type="number"
+                    name="age"
+                    value={formData.age}
+                    onChange={handleInputChange}
+                    required
+                    min="18"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Gender</label>
+                  <input
+                    type="text"
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Status</label>
+                  <select
+                    name="profile_status"
+                    value={formData.profile_status}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  >
+                    {STATUS_OPTIONS.map((status) => (
+                      <option key={status} value={status}>
+                        {status.charAt(0).toUpperCase() + status.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Relationship</label>
+                  <input
+                    type="text"
+                    name="relationship"
+                    value={formData.relationship}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className={labelCls}>Bio</label>
                   <textarea
                     name="bio"
                     rows="2"
                     value={formData.bio}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={textareaCls}
                   />
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    About
-                  </label>
+                <div className="md:col-span-2">
+                  <label className={labelCls}>About</label>
                   <textarea
                     name="about"
                     rows="3"
                     value={formData.about}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={textareaCls}
                   />
                 </div>
+              </div>
+            </FormSection>
 
-                {/* Location */}
-                <div className="space-y-4">
-                  {/* Country */}
+            {/* Location */}
+            <FormSection
+              title="Location"
+              icon={MapPin}
+              description="Pick a country, then a state and city. Coordinates come from the selected city."
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Country */}
+                <div>
+                  <label className={labelCls}>Country *</label>
+                  <select
+                    name="country"
+                    value={formData.country}
+                    onChange={(e) => {
+                      handleInputChange(e);
+
+                      setFormData((prev) => ({
+                        ...prev,
+                        state: "",
+                        city: "",
+                        location_latitude: "",
+                        location_longitude: "",
+                      }));
+                    }}
+                    required
+                    className={inputCls}
+                  >
+                    <option value="">Select country</option>
+
+                    {COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* State */}
+                {formData.country && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Country *
-                    </label>
+                    <label className={labelCls}>State</label>
 
                     <select
-                      name="country"
-                      value={formData.country}
+                      value={formData.state || ""}
                       onChange={(e) => {
-                        handleInputChange(e);
-
                         setFormData((prev) => ({
                           ...prev,
-                          state: "",
+                          state: e.target.value,
                           city: "",
                           location_latitude: "",
                           location_longitude: "",
                         }));
                       }}
-                      required
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className={inputCls}
                     >
-                      <option value="">Select country</option>
+                      <option value="">Select state</option>
 
-                      {COUNTRIES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.name}
+                      {states.map((state) => (
+                        <option key={state.id} value={state.state_name}>
+                          {state.state_name}
                         </option>
                       ))}
                     </select>
                   </div>
+                )}
 
-                  {/* State */}
-                  {formData.country && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        State
-                      </label>
-
-                      <select
-                        value={formData.state || ""}
-                        onChange={(e) => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            state: e.target.value,
-                            city: "",
-                            location_latitude: "",
-                            location_longitude: "",
-                          }));
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">Select state</option>
-
-                        {states.map((state) => (
-                          <option key={state.id} value={state.state_name}>
-                            {state.state_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* City */}
-                  {formData.state && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        City
-                      </label>
-
-                      <select
-                        value={formData.city || ""}
-                        onChange={(e) => {
-                          const selectedCity = cities.find(
-                            (c) => c.id === e.target.value,
-                          );
-
-                          setFormData((prev) => ({
-                            ...prev,
-
-                            // save REAL city name
-                            city: selectedCity?.city_name || "",
-
-                            // save lat/lng
-                            location_latitude: selectedCity?.latitude || "",
-
-                            location_longitude: selectedCity?.longitude || "",
-                          }));
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">Select city</option>
-
-                        {cities.map((city) => (
-                          <option key={city.id} value={city.id}>
-                            {city.city_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Preview */}
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        State
-                      </label>
-
-                      <input
-                        type="text"
-                        value={formData.state || ""}
-                        readOnly
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        City
-                      </label>
-
-                      <input
-                        type="text"
-                        value={formData.city || ""}
-                        readOnly
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Latitude
-                      </label>
-
-                      <input
-                        type="text"
-                        value={formData.location_latitude || ""}
-                        readOnly
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Longitude
-                      </label>
-
-                      <input
-                        type="text"
-                        value={formData.location_longitude || ""}
-                        readOnly
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Location */}
-
-                {/* Appearance */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* City */}
+                {formData.state && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Body Type
-                    </label>
-                    <input
-                      type="text"
-                      name="body_type"
-                      value={formData.body_type}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
+                    <label className={labelCls}>City</label>
 
+                    <select
+                      value={
+                        cities.find((c) => c.city_name === formData.city)?.id ??
+                        ""
+                      }
+                      onChange={(e) => {
+                        const selectedCity = cities.find(
+                          (c) => String(c.id) === e.target.value,
+                        );
+
+                        setFormData((prev) => ({
+                          ...prev,
+
+                          // save REAL city name
+                          city: selectedCity?.city_name || "",
+
+                          // save lat/lng
+                          location_latitude: selectedCity?.latitude || "",
+
+                          location_longitude: selectedCity?.longitude || "",
+                        }));
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="">Select city</option>
+
+                      {cities.map((city) => (
+                        <option key={city.id} value={city.id}>
+                          {city.city_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Preview */}
+              <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">
+                    State
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.state || ""}
+                    readOnly
+                    className={readOnlyCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.city || ""}
+                    readOnly
+                    className={readOnlyCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">
+                    Latitude
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.location_latitude || ""}
+                    readOnly
+                    className={readOnlyCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">
+                    Longitude
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.location_longitude || ""}
+                    readOnly
+                    className={readOnlyCls}
+                  />
+                </div>
+              </div>
+            </FormSection>
+
+            {/* Appearance */}
+            <FormSection title="Appearance & lifestyle" icon={Sparkles}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Body type</label>
+                  <input
+                    type="text"
+                    name="body_type"
+                    value={formData.body_type}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Height</label>
                   <select
                     name="height"
                     value={formData.height || ""}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className={inputCls}
                   >
                     <option value="">Select height</option>
 
@@ -1558,386 +1555,345 @@ export default function AdminPage() {
                       );
                     })}
                   </select>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Hair Color
-                    </label>
-                    <input
-                      type="text"
-                      name="hair_color"
-                      value={formData.hair_color}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Eye Color
-                    </label>
-                    <input
-                      type="text"
-                      name="eye_color"
-                      value={formData.eye_color}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
                 </div>
-
-                {/* Lifestyle */}
-                <div className="flex flex-wrap gap-4">
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      name="tattoo"
-                      checked={formData.tattoo}
-                      onChange={handleInputChange}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-sm text-gray-700">Tattoo</span>
-                  </label>
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      name="piercing"
-                      checked={formData.piercing}
-                      onChange={handleInputChange}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-sm text-gray-700">Piercing</span>
-                  </label>
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      name="smoker"
-                      checked={formData.smoker}
-                      onChange={handleInputChange}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-sm text-gray-700">Smoker</span>
-                  </label>
-                </div>
-
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Relationship
-                  </label>
+                  <label className={labelCls}>Hair colour</label>
                   <input
                     type="text"
-                    name="relationship"
-                    value={formData.relationship}
+                    name="hair_color"
+                    value={formData.hair_color}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={inputCls}
                   />
                 </div>
-
-                {/* Profile Image URL */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Profile Image URL
-                  </label>
-                  <input
-                    type="url"
-                    name="image_url"
-                    value={formData.image_url}
-                    onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                {/* Additional Photos */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Additional Photos (comma‑separated URLs)
-                  </label>
+                  <label className={labelCls}>Eye colour</label>
                   <input
                     type="text"
-                    value={photosInput}
-                    onChange={handlePhotosChange}
-                    placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Separate multiple URLs with commas.
-                  </p>
-                </div>
-
-                {/* Interests */}
-                {/* <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Interests (comma‑separated)
-                  </label>
-                  <input
-                    type="text"
-                    name="interests"
-                    value={formData.interests}
+                    name="eye_color"
+                    value={formData.eye_color}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={inputCls}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Separate multiple interests with commas.
-                  </p>
-                </div> */}
+                </div>
+              </div>
 
-                {/* Interests - Multi-Select Dropdown */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Interests
-                  </label>
-                  <select
-                    name="interests"
-                    multiple
-                    value={
-                      typeof formData.interests === "string"
-                        ? formData.interests
-                            .split(",")
-                            .map((i) => i.trim())
-                            .filter(Boolean)
-                        : formData.interests || []
-                    }
-                    onChange={(e) => {
-                      const selectedOptions = Array.from(
-                        e.target.selectedOptions,
-                        (option) => option.value,
-                      );
-                      setFormData((prev) => ({
-                        ...prev,
-                        interests: selectedOptions.join(", "),
-                      }));
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              {/* Lifestyle */}
+              <div className="mt-4 flex flex-wrap gap-2">
+                {[
+                  { name: "tattoo", label: "Tattoo" },
+                  { name: "piercing", label: "Piercing" },
+                  { name: "smoker", label: "Smoker" },
+                ].map((opt) => (
+                  <label
+                    key={opt.name}
+                    className={`inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-sm cursor-pointer transition ${
+                      formData[opt.name]
+                        ? "border-[#8b4b6b]/40 bg-[#8b4b6b]/10 text-[#683039]"
+                        : "border-gray-200 bg-white text-gray-700 hover:border-[#8b4b6b]/30"
+                    }`}
                   >
-                    {INTEREST_OPTIONS.map((interest) => (
-                      <option key={interest} value={interest}>
-                        {interest}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Hold Ctrl (or Cmd on Mac) to select multiple interests.
-                  </p>
-
-                  {/* Selected Interests Display as Tags */}
-                  {(() => {
-                    const interestsArray =
-                      typeof formData.interests === "string"
-                        ? formData.interests
-                            .split(",")
-                            .map((i) => i.trim())
-                            .filter(Boolean)
-                        : formData.interests || [];
-
-                    if (interestsArray.length === 0) return null;
-
-                    return (
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {interestsArray.map((interest) => (
-                          <span
-                            key={interest}
-                            className="inline-flex items-center p-2 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                          >
-                            {interest}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const currentInterests =
-                                  typeof formData.interests === "string"
-                                    ? formData.interests
-                                        .split(",")
-                                        .map((i) => i.trim())
-                                        .filter(Boolean)
-                                    : formData.interests || [];
-
-                                const newInterests = currentInterests.filter(
-                                  (i) => i !== interest,
-                                );
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  interests: newInterests.join(", "),
-                                }));
-                              }}
-                              className="ml-1 text-blue-600 hover:text-blue-800"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* ========== NEW: PRIVATE PHOTOS SECTION ========== */}
-                <div className="border-t border-gray-400 pt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Private Photos (for operator gallery)
-                  </label>
-
-                  {/* File upload button */}
-                  <div className="mb-3">
                     <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleFileUpload}
-                      className="hidden"
+                      type="checkbox"
+                      name={opt.name}
+                      checked={formData[opt.name]}
+                      onChange={handleInputChange}
+                      className="w-4 h-4 rounded accent-[#8b4b6b]"
                     />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploadingPhoto}
-                      className="px-4 py-2 bg-green-500 text-black rounded-md hover:bg-green-600 transition disabled:opacity-50"
-                    >
-                      {uploadingPhoto ? "Uploading..." : "📷 Upload Images"}
-                    </button>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Upload images that operators can send to users. Supports
-                      JPG, PNG, GIF.
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+
+              {/* Interests - Multi-Select Dropdown */}
+              <div className="mt-4">
+                <label className={labelCls}>Interests</label>
+                <select
+                  name="interests"
+                  multiple
+                  value={
+                    typeof formData.interests === "string"
+                      ? formData.interests
+                          .split(",")
+                          .map((i) => i.trim())
+                          .filter(Boolean)
+                      : formData.interests || []
+                  }
+                  onChange={(e) => {
+                    const selectedOptions = Array.from(
+                      e.target.selectedOptions,
+                      (option) => option.value,
+                    );
+                    setFormData((prev) => ({
+                      ...prev,
+                      interests: selectedOptions.join(", "),
+                    }));
+                  }}
+                  className={`${textareaCls} h-40`}
+                >
+                  {INTEREST_OPTIONS.map((interest) => (
+                    <option key={interest} value={interest} className="py-1">
+                      {interest}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1.5">
+                  Hold Ctrl (or Cmd on Mac) to select multiple interests.
+                </p>
+
+                {/* Selected Interests Display as Tags */}
+                {(() => {
+                  const interestsArray =
+                    typeof formData.interests === "string"
+                      ? formData.interests
+                          .split(",")
+                          .map((i) => i.trim())
+                          .filter(Boolean)
+                      : formData.interests || [];
+
+                  if (interestsArray.length === 0) return null;
+
+                  return (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {interestsArray.map((interest) => (
+                        <span
+                          key={interest}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#8b4b6b]/10 pl-3 pr-1 py-1 text-xs font-medium text-[#683039]"
+                        >
+                          {interest}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const currentInterests =
+                                typeof formData.interests === "string"
+                                  ? formData.interests
+                                      .split(",")
+                                      .map((i) => i.trim())
+                                      .filter(Boolean)
+                                  : formData.interests || [];
+
+                              const newInterests = currentInterests.filter(
+                                (i) => i !== interest,
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                interests: newInterests.join(", "),
+                              }));
+                            }}
+                            className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-[#8b4b6b]/20"
+                            aria-label={`Remove ${interest}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </FormSection>
+
+            {/* Photos */}
+            <FormSection title="Photos" icon={ImageIcon}>
+              <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-start">
+                <div className="space-y-4 min-w-0">
+                  {/* Profile Image URL */}
+                  <div>
+                    <label className={labelCls}>Profile image URL</label>
+                    <input
+                      type="url"
+                      name="image_url"
+                      value={formData.image_url}
+                      onChange={handleInputChange}
+                      className={inputCls}
+                    />
+                  </div>
+
+                  {/* Additional Photos */}
+                  <div>
+                    <label className={labelCls}>
+                      Additional photos (comma‑separated URLs)
+                    </label>
+                    <input
+                      type="text"
+                      value={photosInput}
+                      onChange={handlePhotosChange}
+                      placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg"
+                      className={inputCls}
+                    />
+                    <p className="text-xs text-gray-500 mt-1.5">
+                      Separate multiple URLs with commas.
+                      {formData.photos.length > 0 &&
+                        ` ${formData.photos.length} added.`}
                     </p>
                   </div>
+                </div>
+                {formData.image_url && (
+                  <img
+                    src={formData.image_url}
+                    alt="Profile preview"
+                    className="w-28 h-28 md:w-32 md:h-32 rounded-2xl object-cover border border-gray-200"
+                    onError={(e) => (e.target.style.display = "none")}
+                  />
+                )}
+              </div>
+            </FormSection>
 
-                  {/* URL input alternative */}
-                  <div className="mb-3">
-                    <label className="block text-xs text-gray-500 mb-1">
-                      Or enter image URLs (comma‑separated)
-                    </label>
-                    <textarea
-                      value={privatePhotosInput}
-                      onChange={handlePrivatePhotosChange}
-                      placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                      rows={2}
-                    />
-                  </div>
-
-                  {/* Preview of private photos */}
-                  {tempPhotoUrls.length > 0 && (
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-2">
-                        Photo Preview ({tempPhotoUrls.length} images)
-                      </label>
-                      <div className="grid grid-cols-4 gap-2">
-                        {tempPhotoUrls.map((url, idx) => (
-                          <div key={idx} className="relative group">
-                            <img
-                              src={url}
-                              alt={`Private photo ${idx + 1}`}
-                              className="w-full h-20 object-cover rounded-md border border-gray-200"
-                              onError={(e) => {
-                                e.target.src =
-                                  "https://placehold.co/100x100?text=Invalid+URL";
-                              }}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => removePrivatePhoto(idx)}
-                              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600 transition"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+            {/* ========== PRIVATE PHOTOS SECTION ========== */}
+            <FormSection
+              title="Private photos"
+              icon={Lock}
+              description="Images operators can send in chat (operator gallery). JPG, PNG or GIF."
+            >
+              {/* File upload button */}
+              <div className="mb-4">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  className={secondaryBtnCls}
+                >
+                  {uploadingPhoto ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
                   )}
-                </div>
+                  {uploadingPhoto ? "Uploading..." : "Upload images"}
+                </button>
+              </div>
 
-                {/* Form buttons */}
-                <div className="flex justify-end space-x-3 pt-4">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="px-4 py-2 border border-gray-300 rounded-md text-black hover:bg-gray-50 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={actionLoading}
-                    className="px-4 py-2 bg-primary hover:bg-blue-700 text-black rounded-md transition disabled:opacity-50"
-                  >
-                    {actionLoading
-                      ? "Saving..."
-                      : editingId
-                        ? "Update"
-                        : "Create"}
-                  </button>
+              {/* URL input alternative */}
+              <div className="mb-4">
+                <label className="block text-xs font-medium text-gray-500 mb-1">
+                  Or enter image URLs (comma‑separated)
+                </label>
+                <textarea
+                  value={privatePhotosInput}
+                  onChange={handlePrivatePhotosChange}
+                  placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg"
+                  className={textareaCls}
+                  rows={2}
+                />
+              </div>
+
+              {/* Preview of private photos */}
+              {tempPhotoUrls.length > 0 ? (
+                <div>
+                  <p className="text-xs font-medium text-gray-700 mb-2">
+                    Preview ({tempPhotoUrls.length} image
+                    {tempPhotoUrls.length !== 1 ? "s" : ""})
+                  </p>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                    {tempPhotoUrls.map((url, idx) => (
+                      <div key={idx} className="relative">
+                        <img
+                          src={url}
+                          alt={`Private photo ${idx + 1}`}
+                          className="w-full aspect-square object-cover rounded-xl border border-gray-200"
+                          onError={(e) => {
+                            e.target.src =
+                              "https://placehold.co/100x100?text=Invalid+URL";
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removePrivatePhoto(idx)}
+                          className="absolute -top-2 -right-2 inline-flex items-center justify-center w-7 h-7 rounded-full bg-white border border-gray-200 text-gray-500 shadow-sm hover:text-red-600 hover:border-red-200 transition"
+                          aria-label={`Remove private photo ${idx + 1}`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </form>
-            </div>
-          </div>
-        </div>
+              ) : (
+                <p className="text-xs text-gray-400">No private photos yet.</p>
+              )}
+            </FormSection>
+          </form>
+        </Modal>
       )}
 
       {/* Modal: Country selection for Likes */}
       {showLikesCountryModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[80vh] flex flex-col">
-            <div className="p-5 border-b flex justify-between items-center">
-              <h3 className="text-xl font-bold text-gray-900">
-                Select Country to View Likes
-              </h3>
+        <Modal
+          title="View likes by country"
+          icon={Heart}
+          onClose={() => setShowLikesCountryModal(false)}
+          maxWidth="max-w-3xl"
+          footer={
+            <button
+              onClick={() => setShowLikesCountryModal(false)}
+              className={secondaryBtnCls}
+            >
+              Close
+            </button>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {COUNTRIES.map((country) => (
               <button
-                onClick={() => setShowLikesCountryModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+                key={country.code}
+                onClick={() => openLikesDetailsModal(country.code)}
+                className="group flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 text-left transition hover:border-[#8b4b6b]/40 hover:shadow-md"
               >
-                ×
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#8b4b6b]/10 text-[#8b4b6b] text-xs font-bold">
+                  {country.code}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold text-gray-900">
+                    {country.name}
+                  </span>
+                  <span className="block text-xs text-gray-500 group-hover:text-[#8b4b6b]">
+                    View likes
+                  </span>
+                </span>
               </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {COUNTRIES.map((country) => (
-                  <button
-                    key={country.code}
-                    onClick={() => openLikesDetailsModal(country.code)}
-                    className="bg-gray-50 rounded-lg shadow p-4 text-center hover:shadow-lg transition hover:bg-gray-100"
-                  >
-                    <h3 className="font-semibold text-gray-800">
-                      {country.name}
-                    </h3>
-                    <p className="text-2xl font-bold text-primary mt-2">📊</p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Click to view likes
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="p-4 border-t bg-gray-50 text-right">
-              <button
-                onClick={() => setShowLikesCountryModal(false)}
-                className="px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300"
-              >
-                Close
-              </button>
-            </div>
+            ))}
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal: State Neighbors */}
       {showStateNeighborsModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">
-                🌎 Configure State Neighbors
-              </h2>
-
+        <Modal
+          title="Configure state neighbours"
+          icon={Globe2}
+          onClose={() => setShowStateNeighborsModal(false)}
+          maxWidth="max-w-3xl"
+          footer={
+            <>
               <button
                 onClick={() => setShowStateNeighborsModal(false)}
-                className="text-gray-500 hover:text-red-600 text-2xl"
+                className={secondaryBtnCls}
               >
-                ×
+                Cancel
               </button>
-            </div>
-
+              <button
+                onClick={saveNeighbors}
+                disabled={savingNeighbors}
+                className={primaryBtnCls}
+                style={PRIMARY_GRADIENT}
+              >
+                {savingNeighbors && <Loader2 className="w-4 h-4 animate-spin" />}
+                {savingNeighbors ? "Saving..." : "Save"}
+              </button>
+            </>
+          }
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             {/* Country */}
-            <div className="mb-5">
-              <label className="block text-sm font-medium mb-2">Country</label>
-
+            <div>
+              <label className={labelCls}>Country</label>
               <select
                 value={neighborCountry}
                 onChange={(e) => {
@@ -1945,7 +1901,7 @@ export default function AdminPage() {
                   setNeighborState("");
                   setSearchNeighbor("");
                 }}
-                className="w-full border rounded-lg p-3"
+                className={inputCls}
               >
                 <option value="">Select Country</option>
 
@@ -1959,13 +1915,12 @@ export default function AdminPage() {
 
             {/* State */}
             {neighborCountry && (
-              <div className="mb-5">
-                <label className="block text-sm font-medium mb-2">State</label>
-
+              <div>
+                <label className={labelCls}>State</label>
                 <select
                   value={neighborState}
                   onChange={(e) => setNeighborState(e.target.value)}
-                  className="w-full border rounded-lg p-3"
+                  className={inputCls}
                 >
                   <option value="">Select State</option>
 
@@ -1977,24 +1932,35 @@ export default function AdminPage() {
                 </select>
               </div>
             )}
+          </div>
 
-            {/* Search */}
-            {neighborState && (
-              <div className="mb-5">
-                <input
-                  type="text"
-                  placeholder="Search state..."
-                  value={searchNeighbor}
-                  onChange={(e) => setSearchNeighbor(e.target.value)}
-                  className="w-full border rounded-lg p-3"
-                />
-              </div>
-            )}
+          {!neighborState && (
+            <p className="text-sm text-gray-500">
+              Choose a country and a state to pick its neighbouring states.
+            </p>
+          )}
 
-            {/* Checkbox List */}
+          {/* Search */}
+          {neighborState && (
+            <div className="relative mb-3">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search state..."
+                value={searchNeighbor}
+                onChange={(e) => setSearchNeighbor(e.target.value)}
+                className={`${inputCls} pl-11`}
+              />
+            </div>
+          )}
 
-            {neighborState && (
-              <div className="border rounded-lg p-4 max-h-80 overflow-y-auto">
+          {/* Checkbox List */}
+          {neighborState && (
+            <>
+              <p className="mb-2 text-xs text-gray-500">
+                {selectedNeighbors.length} selected
+              </p>
+              <div className="rounded-2xl border border-gray-200 p-2 max-h-80 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1">
                 {neighborStates
                   .filter((state) =>
                     state.state_name
@@ -2004,10 +1970,15 @@ export default function AdminPage() {
                   .map((state) => (
                     <label
                       key={state.id}
-                      className="flex items-center gap-3 py-2"
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm cursor-pointer transition ${
+                        selectedNeighbors.includes(state.id)
+                          ? "bg-[#8b4b6b]/10 text-[#683039]"
+                          : "hover:bg-gray-50 text-gray-700"
+                      }`}
                     >
                       <input
                         type="checkbox"
+                        className="w-4 h-4 rounded accent-[#8b4b6b]"
                         checked={selectedNeighbors.includes(state.id)}
                         onChange={(e) => {
                           if (e.target.checked) {
@@ -2024,99 +1995,67 @@ export default function AdminPage() {
                     </label>
                   ))}
               </div>
-            )}
-
-            {/* Footer */}
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() => setShowStateNeighborsModal(false)}
-                className="px-5 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
-              >
-                Cancel
-              </button>
-
-              <button
-                onClick={saveNeighbors}
-                disabled={savingNeighbors}
-                className="px-5 py-2 rounded-lg bg-primary text-white hover:bg-blue-700"
-              >
-                {savingNeighbors ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        </Modal>
       )}
 
       {/* Modal: Actual likes for a specific country */}
       {showLikesDetailsModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
-            <div className="p-5 border-b flex justify-between items-center">
-              <h3 className="text-xl font-bold text-gray-900">
-                Likes for{" "}
-                {COUNTRIES.find((c) => c.code === selectedLikeCountry)?.name}
-              </h3>
-              <button
-                onClick={() => setShowLikesDetailsModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {likesLoading ? (
-                <div className="flex justify-center py-12">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                </div>
-              ) : likes.length === 0 ? (
-                <p className="text-center text-gray-500 py-12">
-                  No likes yet for this country.
-                </p>
-              ) : (
-                likes.map((like) => (
-                  <div
-                    key={like.id}
-                    className="border rounded-lg p-4 hover:bg-gray-50"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <p className="font-semibold text-gray-800">
-                          {like.user_profiles?.display_name || "Unknown user"}
-                        </p>
-                        <p className="text-sm text-gray-500">
-                          Liked:{" "}
-                          <span className="font-medium">
-                            {like.fictional_profiles?.display_name}
-                          </span>
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          {new Date(like.created_at).toLocaleString()}
-                        </p>
-                      </div>
-                      {like.fictional_profiles?.image_url && (
-                        <img
-                          src={like.fictional_profiles.image_url}
-                          alt={like.fictional_profiles.display_name}
-                          className="w-12 h-12 rounded-full object-cover"
-                        />
-                      )}
-                    </div>
+        <Modal
+          title={`Likes · ${
+            COUNTRIES.find((c) => c.code === selectedLikeCountry)?.name || ""
+          }`}
+          icon={Heart}
+          onClose={() => setShowLikesDetailsModal(false)}
+          footer={
+            <button
+              onClick={() => setShowLikesDetailsModal(false)}
+              className={secondaryBtnCls}
+            >
+              Close
+            </button>
+          }
+        >
+          {likesLoading ? (
+            <LoadingState label="Loading likes…" />
+          ) : likes.length === 0 ? (
+            <EmptyState icon={Heart} title="No likes yet for this country" />
+          ) : (
+            <ul className="divide-y divide-gray-100 -my-2">
+              {likes.map((like) => (
+                <li key={like.id} className="flex items-center gap-3 py-3">
+                  {like.fictional_profiles?.image_url ? (
+                    <img
+                      src={like.fictional_profiles.image_url}
+                      alt={like.fictional_profiles.display_name}
+                      className="w-12 h-12 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <span className="w-12 h-12 rounded-full bg-[#8b4b6b]/10 shrink-0 flex items-center justify-center">
+                      <UserRound className="w-5 h-5 text-[#8b4b6b]/60" />
+                    </span>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">
+                      {like.user_profiles?.display_name || "Unknown user"}
+                    </p>
+                    <p className="text-sm text-gray-500 truncate">
+                      Liked{" "}
+                      <span className="font-medium text-[#683039]">
+                        {like.fictional_profiles?.display_name}
+                      </span>
+                    </p>
                   </div>
-                ))
-              )}
-            </div>
-            <div className="p-4 border-t bg-gray-50 text-right">
-              <button
-                onClick={() => setShowLikesDetailsModal(false)}
-                className="px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+                  <p className="text-xs text-gray-400 text-right shrink-0">
+                    {new Date(like.created_at).toLocaleString()}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
       )}
-    </div>
+    </AdminLayout>
   );
 }

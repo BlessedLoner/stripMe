@@ -1,7 +1,31 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { authFetch } from "../../lib/authFetch";
-import { useNavigate } from "react-router-dom";
+import {
+  Search,
+  X,
+  Users,
+  UserRound,
+  Eye,
+  Ban,
+  ShieldCheck,
+  UserX,
+  Coins,
+} from "lucide-react";
+import AdminLayout, {
+  Badge,
+  EmptyState,
+  ErrorBanner,
+  LoadingState,
+  Modal,
+  Pagination,
+} from "./AdminLayout";
+import {
+  cardCls,
+  dangerBtnCls,
+  inputCls,
+  secondaryBtnCls,
+} from "./adminUi";
 
 const ADMIN_API_URL = "https://operator-api-production-de23.up.railway.app";
 
@@ -14,6 +38,33 @@ const COUNTRIES = [
   { name: "South Africa", code: "ZA" },
 ];
 
+// Display helper for detail fields (booleans render as Yes/No).
+function show(value) {
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  if (value === null || value === undefined || value === "") return "N/A";
+  return value;
+}
+
+function DetailTile({ label, children, center = false }) {
+  return (
+    <div
+      className={`rounded-2xl bg-gray-50 px-3 py-2.5 min-w-0 ${center ? "text-center" : ""}`}
+    >
+      <span className="block text-xs text-gray-500">{label}</span>
+      <p className="font-medium text-gray-900 break-words">{children}</p>
+    </div>
+  );
+}
+
+function DetailHeading({ children }) {
+  return (
+    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#683039] mb-2">
+      {children}
+    </h3>
+  );
+}
+
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,14 +75,14 @@ export default function AdminUsers() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState([]);
+  // Shown in the user modal when a suspend/unsuspend (role change) fails.
+  const [roleError, setRoleError] = useState(null);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const limit = 20;
-
-  const navigate = useNavigate();
 
   // Fetch users with pagination, search, and country filter
   async function fetchUsers(page = 1, search = "") {
@@ -217,15 +268,25 @@ export default function AdminUsers() {
     if (!window.confirm(confirmMsg)) return;
 
     setActionLoading(true);
+    setRoleError(null);
     try {
       const newRole = action === "suspend" ? "suspended" : "user";
 
-      const { error } = await supabase
-        .from("user_profiles")
-        .update({ role: newRole })
-        .eq("id", userId);
+      // Role changes go through operator-api: the database blocks browsers
+      // from changing user_profiles.role directly.
+      const response = await authFetch(
+        `${ADMIN_API_URL}/admin/users/${userId}/status`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newRole }),
+        },
+      );
+      const result = await response.json().catch(() => ({}));
 
-      if (error) throw error;
+      if (!response.ok) {
+        throw new Error(result.error || "the server did not save the change");
+      }
 
       // Update the user in the list
       setUsers((prev) =>
@@ -242,6 +303,9 @@ export default function AdminUsers() {
       );
     } catch (err) {
       console.error("Error suspending user:", err);
+      setRoleError(
+        `Couldn't ${action} this user: ${err.message}.`,
+      );
       alert("❌ Failed to " + action + " user: " + err.message);
     } finally {
       setActionLoading(false);
@@ -250,6 +314,7 @@ export default function AdminUsers() {
 
   // Open user details modal
   function openUserModal(user) {
+    setRoleError(null);
     setSelectedUser(user);
     setShowUserModal(true);
   }
@@ -309,101 +374,107 @@ export default function AdminUsers() {
     return (
       <div className="space-y-6">
         {/* Header with avatar and basic info */}
-        <div className="flex items-start gap-4">
-          {selectedUser.profile_img ? (
-            <img
-              src={selectedUser.profile_img}
-              alt={selectedUser.display_name}
-              className="w-20 h-20 rounded-full object-cover border-4 border-primary"
-            />
-          ) : (
-            <div className="w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center text-3xl font-bold text-primary">
-              {selectedUser.display_name?.charAt(0) || "U"}
-            </div>
-          )}
-          <div className="flex-1">
-            <h2 className="text-2xl font-bold text-gray-900">
-              {selectedUser.display_name}
-            </h2>
-            <p className="text-gray-500">
-              {selectedUser.email || "No email found"}
-            </p>
-            <div className="flex flex-wrap gap-2 mt-1">
-              <span className="text-sm bg-gray-100 px-2 py-1 rounded-full">
-                Age: {selectedUser.age || "N/A"}
-              </span>
-              <span className="text-sm bg-gray-100 px-2 py-1 rounded-full">
-                {selectedUser.gender || "No gender"}
-              </span>
-              <span
-                className={`text-sm px-2 py-1 rounded-full ${
-                  isSuspended
-                    ? "bg-red-100 text-red-700"
-                    : "bg-green-100 text-green-700"
-                }`}
-              >
-                {selectedUser.role || "user"}
-              </span>
+        <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+          <div className="flex items-start gap-4 flex-1 min-w-0">
+            {selectedUser.profile_img ? (
+              <img
+                src={selectedUser.profile_img}
+                alt={selectedUser.display_name}
+                className="w-20 h-20 rounded-full object-cover border-4 border-[#f2d0a9] shrink-0"
+              />
+            ) : (
+              <div className="w-20 h-20 shrink-0 rounded-full bg-[#8b4b6b]/10 flex items-center justify-center text-3xl font-serif font-semibold text-[#8b4b6b]">
+                {selectedUser.display_name?.charAt(0) || "U"}
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <h2 className="text-2xl font-serif font-semibold text-gray-900 break-words">
+                {selectedUser.display_name}
+              </h2>
+              <p className="text-gray-500 break-all text-sm">
+                {selectedUser.email || "No email found"}
+              </p>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                <Badge>Age: {selectedUser.age || "N/A"}</Badge>
+                <Badge>{selectedUser.gender || "No gender"}</Badge>
+                <Badge tone={isSuspended ? "red" : "green"}>
+                  {selectedUser.role || "user"}
+                </Badge>
+                {isBlocked && (
+                  <Badge tone="red">
+                    <Ban className="w-3 h-3" />
+                    Blocked
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
-          <div className="flex-shrink-0 space-y-2">
+          <div className="flex sm:flex-col gap-2 sm:w-44 shrink-0">
             {isBlocked ? (
               <button
                 onClick={() => unblockUser(selectedUser.user_id)}
                 disabled={actionLoading}
-                className="w-full px-4 py-2 bg-primary hover:bg-green-600 text-white rounded-lg transition disabled:opacity-50 text-sm"
+                className={`${secondaryBtnCls} flex-1 sm:w-full`}
               >
-                Unblock User
+                <ShieldCheck className="w-4 h-4" />
+                Unblock user
               </button>
             ) : (
               <button
                 onClick={() => blockUser(selectedUser.user_id)}
                 disabled={actionLoading}
-                className="w-full px-4 py-2 bg-primary hover:bg-red-600 text-white rounded-lg transition disabled:opacity-50 text-sm"
+                className={`${dangerBtnCls} flex-1 sm:w-full`}
               >
-                Block User
+                <Ban className="w-4 h-4" />
+                Block user
               </button>
             )}
             <button
               onClick={() => suspendUser(selectedUser.id, selectedUser.role)}
               disabled={actionLoading}
-              className={`w-full px-4 py-2 rounded-lg transition disabled:opacity-50 text-sm ${
-                isSuspended
-                  ? "bg-primary hover:bg-green-600 text-white"
-                  : "bg-primary hover:bg-yellow-600 text-white"
-              }`}
+              className={`${isSuspended ? secondaryBtnCls : dangerBtnCls} flex-1 sm:w-full`}
             >
-              {isSuspended ? "Unsuspend User" : "Suspend User"}
+              <UserX className="w-4 h-4" />
+              {isSuspended ? "Unsuspend user" : "Suspend user"}
             </button>
           </div>
         </div>
 
-        {/* Credits Section */}
-        <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-lg border border-blue-200">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            💰 Credits
-          </h3>
+        {roleError && (
+          <ErrorBanner onDismiss={() => setRoleError(null)}>
+            {roleError}
+          </ErrorBanner>
+        )}
 
-          <div className="grid grid-cols-3 gap-4">
+        {/* Credits Section */}
+        <div className="rounded-2xl border border-[#d4a574]/40 bg-gradient-to-r from-[#fdf8f3] to-[#f7f2f5] p-4">
+          <DetailHeading>
+            <span className="inline-flex items-center gap-1.5">
+              <Coins className="w-4 h-4" />
+              Credits
+            </span>
+          </DetailHeading>
+
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
             <div className="text-center">
-              <p className="text-2xl font-bold text-blue-600">
+              <p className="text-xl sm:text-2xl font-semibold text-[#683039]">
                 {credits ? credits.balance : "N/A"}
               </p>
               <p className="text-xs text-gray-500">Balance</p>
             </div>
 
             <div className="text-center">
-              <p className="text-2xl font-bold text-green-600">
+              <p className="text-xl sm:text-2xl font-semibold text-emerald-700">
                 {credits?.total_purchased ?? 0}
               </p>
-              <p className="text-xs text-gray-500">Total Purchased</p>
+              <p className="text-xs text-gray-500">Total purchased</p>
             </div>
 
             <div className="text-center">
-              <p className="text-2xl font-bold text-orange-600">
+              <p className="text-xl sm:text-2xl font-semibold text-[#a67d4d]">
                 {credits?.total_used ?? 0}
               </p>
-              <p className="text-xs text-gray-500">Total Used</p>
+              <p className="text-xs text-gray-500">Total used</p>
             </div>
           </div>
         </div>
@@ -411,8 +482,8 @@ export default function AdminUsers() {
         {/* Bio */}
         {selectedUser.bio && (
           <div>
-            <h3 className="text-sm font-semibold text-gray-700 mb-1">Bio</h3>
-            <p className="text-gray-600 bg-gray-50 p-3 rounded-lg">
+            <DetailHeading>Bio</DetailHeading>
+            <p className="text-gray-700 bg-gray-50 p-3 rounded-2xl text-sm break-words">
               {selectedUser.bio}
             </p>
           </div>
@@ -420,106 +491,67 @@ export default function AdminUsers() {
 
         {/* Location */}
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">Location</h3>
+          <DetailHeading>Location</DetailHeading>
           <div className="grid grid-cols-2 gap-2">
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Country</span>
-              <p className="font-medium">{selectedUser.country || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">State</span>
-              <p className="font-medium">{selectedUser.state || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">City</span>
-              <p className="font-medium">{selectedUser.city || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Member Since</span>
-              <p className="font-medium">
-                {formatDate(selectedUser.created_at)}
-              </p>
-            </div>
+            <DetailTile label="Country">{show(selectedUser.country)}</DetailTile>
+            <DetailTile label="State">{show(selectedUser.state)}</DetailTile>
+            <DetailTile label="City">{show(selectedUser.city)}</DetailTile>
+            <DetailTile label="Member since">
+              {formatDate(selectedUser.created_at)}
+            </DetailTile>
           </div>
         </div>
 
         {/* Appearance */}
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            Appearance
-          </h3>
+          <DetailHeading>Appearance</DetailHeading>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Height</span>
-              <p className="font-medium">{selectedUser.height || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Body Type</span>
-              <p className="font-medium">{selectedUser.body_type || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Hair Color</span>
-              <p className="font-medium">{selectedUser.hair_color || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Eye Color</span>
-              <p className="font-medium">{selectedUser.eye_color || "N/A"}</p>
-            </div>
+            <DetailTile label="Height">{show(selectedUser.height)}</DetailTile>
+            <DetailTile label="Body type">
+              {show(selectedUser.body_type)}
+            </DetailTile>
+            <DetailTile label="Hair colour">
+              {show(selectedUser.hair_color)}
+            </DetailTile>
+            <DetailTile label="Eye colour">
+              {show(selectedUser.eye_color)}
+            </DetailTile>
           </div>
         </div>
 
         {/* Preferences */}
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            Preferences
-          </h3>
+          <DetailHeading>Preferences</DetailHeading>
           <div className="grid grid-cols-2 gap-2">
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Looking For</span>
-              <p className="font-medium">
-                {selectedUser.looking_gender || "N/A"}
-              </p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Marital Status</span>
-              <p className="font-medium">
-                {selectedUser.marital_status || "N/A"}
-              </p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Age Range</span>
-              <p className="font-medium">
-                {selectedUser.min_age_preference} -{" "}
-                {selectedUser.max_age_preference}
-              </p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs text-gray-500">Max Distance</span>
-              <p className="font-medium">
-                {selectedUser.max_distance_km || 50} km
-              </p>
-            </div>
+            <DetailTile label="Looking for">
+              {show(selectedUser.looking_gender)}
+            </DetailTile>
+            <DetailTile label="Marital status">
+              {show(selectedUser.marital_status)}
+            </DetailTile>
+            <DetailTile label="Age range">
+              {selectedUser.min_age_preference} -{" "}
+              {selectedUser.max_age_preference}
+            </DetailTile>
+            <DetailTile label="Max distance">
+              {selectedUser.max_distance_km || 50} km
+            </DetailTile>
           </div>
         </div>
 
         {/* Interests */}
         {selectedUser.interests && selectedUser.interests.length > 0 && (
           <div>
-            <h3 className="text-sm font-semibold text-gray-700 mb-2">
-              Interests
-            </h3>
+            <DetailHeading>Interests</DetailHeading>
             <div className="flex flex-wrap gap-2">
               {Array.isArray(selectedUser.interests) ? (
                 selectedUser.interests.map((interest, idx) => (
-                  <span
-                    key={idx}
-                    className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm"
-                  >
+                  <Badge key={idx} tone="plum">
                     {interest}
-                  </span>
+                  </Badge>
                 ))
               ) : (
-                <p className="text-gray-500">No interests listed</p>
+                <p className="text-gray-500 text-sm">No interests listed</p>
               )}
             </div>
           </div>
@@ -529,21 +561,16 @@ export default function AdminUsers() {
         {selectedUser.relationship_goals &&
           selectedUser.relationship_goals.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-2">
-                Relationship Goals
-              </h3>
+              <DetailHeading>Relationship goals</DetailHeading>
               <div className="flex flex-wrap gap-2">
                 {Array.isArray(selectedUser.relationship_goals) ? (
                   selectedUser.relationship_goals.map((goal, idx) => (
-                    <span
-                      key={idx}
-                      className="bg-green-50 text-green-700 px-3 py-1 rounded-full text-sm"
-                    >
+                    <Badge key={idx} tone="gold">
                       {goal}
-                    </span>
+                    </Badge>
                   ))
                 ) : (
-                  <p className="text-gray-500">No goals listed</p>
+                  <p className="text-gray-500 text-sm">No goals listed</p>
                 )}
               </div>
             </div>
@@ -551,305 +578,233 @@ export default function AdminUsers() {
 
         {/* Lifestyle */}
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            Lifestyle
-          </h3>
+          <DetailHeading>Lifestyle</DetailHeading>
           <div className="grid grid-cols-3 gap-2">
-            <div className="bg-gray-50 p-2 rounded-lg text-center">
-              <span className="text-xs text-gray-500">Smoker</span>
-              <p className="font-medium">{selectedUser.smoker || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg text-center">
-              <span className="text-xs text-gray-500">Tattoo</span>
-              <p className="font-medium">{selectedUser.tattoo || "N/A"}</p>
-            </div>
-            <div className="bg-gray-50 p-2 rounded-lg text-center">
-              <span className="text-xs text-gray-500">Piercing</span>
-              <p className="font-medium">{selectedUser.piercing || "N/A"}</p>
-            </div>
+            <DetailTile label="Smoker" center>
+              {show(selectedUser.smoker)}
+            </DetailTile>
+            <DetailTile label="Tattoo" center>
+              {show(selectedUser.tattoo)}
+            </DetailTile>
+            <DetailTile label="Piercing" center>
+              {show(selectedUser.piercing)}
+            </DetailTile>
           </div>
         </div>
 
         {/* Transportation */}
         {selectedUser.transportation && (
           <div>
-            <h3 className="text-sm font-semibold text-gray-700 mb-1">
-              Transportation
-            </h3>
-            <p className="text-gray-600">{selectedUser.transportation}</p>
+            <DetailHeading>Transportation</DetailHeading>
+            <p className="text-gray-700 text-sm">{selectedUser.transportation}</p>
           </div>
         )}
       </div>
     );
   }
 
+  const countryName = COUNTRIES.find((c) => c.code === selectedCountry)?.name;
+
   return (
-    <div className="min-h-screen bg-background pt-16 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Country Header */}
-        <div className="bg-white rounded-lg shadow mb-8 overflow-x-auto">
-          <div className="flex flex-wrap items-center">
-            {COUNTRIES.map((country) => (
-              <button
-                key={country.code}
-                onClick={() => setSelectedCountry(country.code)}
-                className={`px-6 py-4 text-sm font-medium transition-colors ${
-                  selectedCountry === country.code
-                    ? "bg-primary text-white"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                {country.name}
-              </button>
-            ))}
-            <div className="ml-auto px-4">
-              <button
-                onClick={() => navigate("/admin")}
-                className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
-              >
-                <span>←</span> Back to Profiles
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-            👥 Users — {COUNTRIES.find((c) => c.code === selectedCountry)?.name}
-          </h1>
-          <div className="w-full sm:w-64">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search users..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-              <svg
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Error message */}
-        {error && (
-          <div className="mb-6 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
-            <span className="block sm:inline">{error}</span>
+    <AdminLayout
+      eyebrow="Admin · Users"
+      title={`Users · ${countryName || ""}`}
+      subtitle="Look up members, check their credits, and block or suspend accounts."
+      heroExtra={
+        <div className="flex gap-1 overflow-x-auto -mx-1 px-1 pb-1">
+          {COUNTRIES.map((country) => (
             <button
-              className="absolute top-0 bottom-0 right-0 px-4 py-3"
-              onClick={() => setError(null)}
+              key={country.code}
+              onClick={() => setSelectedCountry(country.code)}
+              className={`inline-flex items-center h-10 px-4 rounded-xl text-sm font-medium whitespace-nowrap transition ${
+                selectedCountry === country.code
+                  ? "bg-white text-[#683039] shadow-sm"
+                  : "text-white/70 hover:text-white hover:bg-white/10"
+              }`}
             >
-              ×
+              {country.name}
             </button>
+          ))}
+        </div>
+      }
+    >
+      {/* Toolbar */}
+      <div className={`${cardCls} p-3 sm:p-4 mb-6`}>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search by name, email, bio, city or state…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`${inputCls} pl-11 pr-11`}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
-        )}
+          {!loading && (
+            <p className="text-sm text-gray-500 sm:text-right shrink-0">
+              {searchQuery
+                ? `Found ${totalCount} user${totalCount !== 1 ? "s" : ""} matching "${searchQuery}"`
+                : `Showing ${users.length} of ${totalCount} users`}
+            </p>
+          )}
+        </div>
+      </div>
 
+      {/* Error message */}
+      {error && (
+        <ErrorBanner onDismiss={() => setError(null)}>
+          Couldn’t load users: {error}
+        </ErrorBanner>
+      )}
+
+      <div className={`${cardCls} overflow-hidden`}>
         {/* Loading indicator */}
-        {loading && (
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          </div>
-        )}
-
-        {/* Users grid */}
-        {!loading && (
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
-            {users.length === 0 ? (
-              <div className="col-span-full text-center py-12 text-gray-500">
-                {searchQuery
-                  ? `No users found matching "${searchQuery}"`
-                  : `No users found for ${COUNTRIES.find((c) => c.code === selectedCountry)?.name}.`}
-              </div>
-            ) : (
-              users.map((user) => {
-                const isBlocked = isUserBlocked(user.user_id);
-                const isSuspended = user.role === "suspended";
-                return (
-                  <div
-                    key={user.id}
-                    onClick={() => openUserModal(user)}
-                    className={`bg-white rounded-lg shadow-md overflow-hidden cursor-pointer transition transform hover:-translate-y-1 hover:shadow-lg ${
-                      isSuspended ? "opacity-60 border-2 border-red-300" : ""
-                    }`}
-                  >
-                    {user.profile_img ? (
-                      <img
-                        src={user.profile_img}
-                        alt={user.display_name}
-                        className="w-full h-48 object-cover"
-                        onError={(e) => (e.target.style.display = "none")}
-                      />
-                    ) : (
-                      <div className="w-full h-48 bg-primary/10 flex items-center justify-center text-6xl text-primary/30">
-                        {user.display_name?.charAt(0) || "U"}
-                      </div>
-                    )}
-                    <div className="p-5">
-                      <div className="flex justify-between items-start">
-                        <h2 className="text-xl font-semibold text-gray-800 mb-1">
-                          {user.display_name}
-                        </h2>
-                        <div className="flex gap-1">
-                          {isBlocked && (
-                            <span className="text-xs bg-primary text-red-600 px-2 py-1 rounded-full">
-                              Blocked
-                            </span>
+        {loading ? (
+          <LoadingState label="Loading users…" />
+        ) : users.length === 0 ? (
+          <EmptyState
+            icon={searchQuery ? Search : Users}
+            title={
+              searchQuery
+                ? `No users match “${searchQuery}”`
+                : `No users found for ${countryName}`
+            }
+          />
+        ) : (
+          /* Users table */
+          <div className="overflow-x-auto max-h-[70vh] overflow-y-auto">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="sticky top-0 z-10 bg-gray-50/95 backdrop-blur text-left text-xs uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-4 sm:px-5 py-3 font-semibold">User</th>
+                  <th className="px-4 py-3 font-semibold">Age / gender</th>
+                  <th className="px-4 py-3 font-semibold">Location</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 sm:px-5 py-3 font-semibold text-right">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {users.map((user) => {
+                  const isBlocked = isUserBlocked(user.user_id);
+                  const isSuspended = user.role === "suspended";
+                  return (
+                    <tr
+                      key={user.id}
+                      onClick={() => openUserModal(user)}
+                      className={`cursor-pointer transition hover:bg-[#8b4b6b]/[0.04] ${
+                        isSuspended ? "bg-red-50/40" : ""
+                      }`}
+                    >
+                      <td className="px-4 sm:px-5 py-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {user.profile_img ? (
+                            <img
+                              src={user.profile_img}
+                              alt={user.display_name}
+                              className="w-10 h-10 rounded-full object-cover shrink-0"
+                              onError={(e) => (e.target.style.display = "none")}
+                            />
+                          ) : (
+                            <div className="w-10 h-10 shrink-0 rounded-full bg-[#8b4b6b]/10 flex items-center justify-center font-semibold text-[#8b4b6b]">
+                              {user.display_name?.charAt(0) || "U"}
+                            </div>
                           )}
-                          {isSuspended && (
-                            <span className="text-xs bg-primary text-orange-600 px-2 py-1 rounded-full">
-                              Suspended
-                            </span>
-                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 truncate max-w-[220px]">
+                              {user.display_name}
+                            </p>
+                            <p className="text-xs text-gray-500 truncate max-w-[220px]">
+                              {user.email || "No email"}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <p className="text-gray-500 text-sm">
-                        {user.email || "No email"}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-2 text-sm text-gray-600">
-                        {user.age && <span>{user.age} yrs</span>}
-                        {user.gender && <span>• {user.gender}</span>}
-                      </div>
-                      <div className="mt-1 text-sm text-gray-500">
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                        {user.age ? `${user.age} yrs` : "–"}
+                        {user.gender && ` · ${user.gender}`}
+                      </td>
+                      <td className="px-4 py-3 text-gray-600">
                         {user.city && `${user.city}, `}
                         {user.state && `${user.state}, `}
                         {user.country}
-                      </div>
-                      <div className="mt-3 flex gap-2">
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {isBlocked && <Badge tone="red">Blocked</Badge>}
+                          {isSuspended && <Badge tone="amber">Suspended</Badge>}
+                          {!isBlocked && !isSuspended && (
+                            <Badge tone="green">{user.role || "user"}</Badge>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 sm:px-5 py-3 text-right">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             openUserModal(user);
                           }}
-                          className="flex-1 px-3 py-1.5 text-sm bg-blue-500 hover:bg-blue-600 text-white rounded transition"
+                          className={`${secondaryBtnCls} h-9 px-3`}
                         >
-                          View Details
+                          <Eye className="w-4 h-4" />
+                          View
                         </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
-
-        {/* Pagination */}
-        {!loading && !searchQuery && totalPages > 1 && (
-          <div className="flex justify-center items-center gap-2 mt-8 flex-wrap">
-            <button
-              onClick={() => {
-                setCurrentPage((p) => Math.max(1, p - 1));
-                fetchUsers(currentPage - 1, searchQuery);
-              }}
-              disabled={currentPage === 1}
-              className="px-4 py-2 text-sm bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Previous
-            </button>
-
-            <div className="flex gap-1">
-              {Array.from({ length: Math.min(totalPages, 10) }, (_, i) => {
-                let pageNum;
-                if (totalPages <= 10) {
-                  pageNum = i + 1;
-                } else if (currentPage <= 6) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 5) {
-                  pageNum = totalPages - 9 + i;
-                } else {
-                  pageNum = currentPage - 5 + i;
-                }
-
-                if (pageNum < 1 || pageNum > totalPages) return null;
-
-                return (
-                  <button
-                    key={pageNum}
-                    onClick={() => {
-                      setCurrentPage(pageNum);
-                      fetchUsers(pageNum, searchQuery);
-                    }}
-                    className={`w-10 h-10 rounded-lg text-sm font-medium transition ${
-                      currentPage === pageNum
-                        ? "bg-primary text-white"
-                        : "bg-gray-100 hover:bg-gray-200 text-gray-700"
-                    }`}
-                  >
-                    {pageNum}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              onClick={() => {
-                setCurrentPage((p) => Math.min(totalPages, p + 1));
-                fetchUsers(currentPage + 1, searchQuery);
-              }}
-              disabled={currentPage === totalPages}
-              className="px-4 py-2 text-sm bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Next
-            </button>
-          </div>
-        )}
-
-        {/* Show total count */}
-        {!loading && (
-          <div className="text-center text-sm text-gray-500 mt-4">
-            {searchQuery
-              ? `Found ${totalCount} user${totalCount !== 1 ? "s" : ""} matching "${searchQuery}"`
-              : `Showing ${users.length} of ${totalCount} users`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
 
+      {/* Pagination */}
+      {!loading && !searchQuery && totalPages > 1 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPrev={() => {
+            setCurrentPage((p) => Math.max(1, p - 1));
+            fetchUsers(currentPage - 1, searchQuery);
+          }}
+          onNext={() => {
+            setCurrentPage((p) => Math.min(totalPages, p + 1));
+            fetchUsers(currentPage + 1, searchQuery);
+          }}
+          onPage={(pageNum) => {
+            setCurrentPage(pageNum);
+            fetchUsers(pageNum, searchQuery);
+          }}
+        />
+      )}
+
       {/* User Details Modal */}
       {showUserModal && selectedUser && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white z-10 border-b px-6 py-4 flex justify-between items-center">
-              <h2 className="text-xl font-bold text-gray-900">User Details</h2>
-              <button
-                onClick={closeModal}
-                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6">{renderUserDetails()}</div>
-            <div className="sticky bottom-0 bg-white border-t px-6 py-4 flex justify-end">
-              <button
-                onClick={closeModal}
-                className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg transition"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal
+          title="User details"
+          icon={UserRound}
+          onClose={closeModal}
+          footer={
+            <button onClick={closeModal} className={secondaryBtnCls}>
+              Close
+            </button>
+          }
+        >
+          {renderUserDetails()}
+        </Modal>
       )}
-    </div>
+    </AdminLayout>
   );
 }
