@@ -49,6 +49,7 @@ export default function Chat() {
   const [reporting, setReporting] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [blockChecked, setBlockChecked] = useState(false);
+  const [notFound, setNotFound] = useState(false);
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -127,6 +128,7 @@ export default function Chat() {
     if (!conversationId || !profileId) return;
 
     let isMounted = true;
+    setNotFound(false);
 
     async function loadMeta() {
       const { data, error } = await supabase
@@ -147,9 +149,13 @@ export default function Chat() {
         .eq("id", conversationId)
         .single();
 
-      if (error) {
+      if (error || !data) {
+        // Bad link (e.g. /chat/admin) or someone else's conversation
         console.error("Meta error:", error);
-        if (isMounted) setLoading(false);
+        if (isMounted) {
+          setNotFound(true);
+          setLoading(false);
+        }
         return;
       }
 
@@ -173,8 +179,9 @@ export default function Chat() {
             .maybeSingle();
 
           setIsBlocked(!!blockData);
-          setBlockChecked(true);
         }
+        // Without a profile there's nothing to block-check; don't spin forever
+        setBlockChecked(true);
         setLoading(false);
       }
     }
@@ -661,6 +668,25 @@ export default function Chat() {
   const locationText = [fictionalCity, fictionalState]
     .filter(Boolean)
     .join(", ");
+
+  if (notFound) {
+    return (
+      <div className="flex-1 min-h-0 h-full flex flex-col justify-center items-center gap-3 p-6 bg-[#fffafc] text-center">
+        <h2 className="text-xl font-serif font-semibold text-gray-900">
+          Conversation not found
+        </h2>
+        <p className="text-sm text-gray-500 max-w-xs">
+          This chat link isn't valid. Pick a conversation from your list.
+        </p>
+        <button
+          onClick={() => navigate("/chat")}
+          className="mt-2 h-11 px-5 rounded-2xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-[#8b4b6b]/40 hover:text-[#8b4b6b] transition"
+        >
+          Back to messages
+        </button>
+      </div>
+    );
+  }
 
   if (loading || !blockChecked) {
     return (

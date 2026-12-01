@@ -176,6 +176,12 @@
 /* Base styles (low priority, so Tailwind classes always win)          */
 /* ------------------------------------------------------------------ */
 @layer base {
+  /* The page itself never scrolls sideways (stops layouts shifting left) */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--color-background);

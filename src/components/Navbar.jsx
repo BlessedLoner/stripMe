@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import Logo from "../assets/Logo.png";
 import { supabase } from "../lib/supabaseClient";
@@ -20,9 +21,12 @@ const NAV_ITEMS = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-// Keeps the header's credit pill up to date
-function useCreditBalance(user, pathname) {
+const ADMIN_ITEM = { to: "/admin", label: "Admin", icon: ShieldCheck };
+
+// Keeps the header's credit pill up to date and knows if the user is an admin
+function useAccountSummary(user, pathname) {
   const [balance, setBalance] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -31,11 +35,12 @@ function useCreditBalance(user, pathname) {
     const load = async () => {
       const { data: profile } = await supabase
         .from("user_profiles")
-        .select("id")
+        .select("id, role")
         .eq("user_id", user.id)
         .maybeSingle();
 
       if (!profile) return;
+      if (active) setIsAdmin(profile.role === "admin");
 
       const { data: credits } = await supabase
         .from("credits")
@@ -53,7 +58,7 @@ function useCreditBalance(user, pathname) {
     };
   }, [user, pathname]);
 
-  return balance;
+  return { balance, isAdmin };
 }
 
 function NavBar() {
@@ -61,7 +66,8 @@ function NavBar() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const balance = useCreditBalance(user, location.pathname);
+  const { balance, isAdmin } = useAccountSummary(user, location.pathname);
+  const navItems = isAdmin ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
 
   // Close the mobile menu whenever the page changes
   useEffect(() => {
@@ -102,7 +108,7 @@ function NavBar() {
 
         {/* Desktop links */}
         <div className="hidden md:flex items-center gap-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink key={item.to} to={item.to} className={linkClass}>
@@ -150,7 +156,7 @@ function NavBar() {
       {/* Mobile menu */}
       {menuOpen && (
         <div className="md:hidden border-t border-white/10 bg-[#14060a]/95 px-4 py-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
