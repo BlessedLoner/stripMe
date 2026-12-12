@@ -33,6 +33,7 @@ import LoadingSpinner from "../components/LoadingSpinner";
 import ImageModal from "../components/ImageModel";
 import DefaultAvatar from "../assets/default-avatar-male.svg";
 import { LoveSpinner } from "../components/Spinner";
+import { API_URL } from "../lib/payments";
 
 export default function AccountSettings() {
   const navigate = useNavigate();
@@ -268,29 +269,63 @@ export default function AccountSettings() {
     }
   }
 
-  // Notification
-  const [notifications, setNotifications] = useState({
-    newMatchesEmail: true,
-    newMatchesPush: true,
-    newMessagesEmail: false,
-    newMessagesPush: true,
-    superLikesEmail: true,
-    superLikesPush: true,
-    weeklyDigestEmail: true,
-    datingTipsEmail: false,
-    specialOffersEmail: true,
-    quietHoursEnabled: true,
-    quietFrom: "22:00",
-    quietTo: "08:00",
-  });
+  // Email settings (saved on the server; both default to on)
+  const [emailPrefs, setEmailPrefs] = useState({ messages: true, likes: true });
+  const [emailPrefsLoaded, setEmailPrefsLoaded] = useState(false);
+  const [savingPref, setSavingPref] = useState(null);
 
-  function testNotifications() {
-    alert("Test notification sent (simulated)");
+  async function emailPrefsRequest(method, body) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) throw new Error("Please sign in again.");
+    const res = await fetch(`${API_URL}/account/email-preferences`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not reach the server.");
+    return data;
   }
+
+  async function fetchEmailPrefs() {
+    try {
+      setEmailPrefs(await emailPrefsRequest("GET"));
+      setEmailPrefsLoaded(true);
+    } catch (err) {
+      console.error("Email settings load failed:", err);
+    }
+  }
+
+  async function toggleEmailPref(kind) {
+    const next = !emailPrefs[kind];
+    setSavingPref(kind);
+    setEmailPrefs((p) => ({ ...p, [kind]: next }));
+    try {
+      setEmailPrefs(await emailPrefsRequest("POST", { [kind]: next }));
+      toast.success("Email settings saved");
+    } catch (err) {
+      setEmailPrefs((p) => ({ ...p, [kind]: !next }));
+      toast.error(err.message || "Could not save email settings");
+    } finally {
+      setSavingPref(null);
+    }
+  }
+
+  // Sent images: the card shows the latest few, "View all" opens a gallery
+  const SENT_PREVIEW_COUNT = 9;
+  const [sentImagesTotal, setSentImagesTotal] = useState(0);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryLoading, setGalleryLoading] = useState(false);
 
   useEffect(() => {
     fetchUserData();
     fetchSentImages();
+    fetchEmailPrefs();
   }, []);
 
   // In fetchUserData function - update the setProfile section
@@ -381,21 +416,22 @@ export default function AccountSettings() {
   const profileImageSrc = profile.profilePicture || DefaultAvatar;
 
   // Fetch sent images
-  const fetchSentImages = async () => {
+  const fetchSentImages = async (limit = 20) => {
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from("message_images")
-        .select(`*`)
+        .select(`*`, { count: "exact" })
         .eq("sender_id", user.id)
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(limit);
 
       if (error) throw error;
+      setSentImagesTotal(count ?? data.length);
 
       setSentImages(
         data.map((img) => ({
@@ -642,6 +678,23 @@ export default function AccountSettings() {
 
   // Replace your existing functions with these:
 
+  async function unblockUser(blockId, name) {
+    if (!window.confirm(`Unblock ${name || "this profile"}?`)) return;
+    try {
+      const { error } = await supabase
+        .from("blocked_profiles")
+        .delete()
+        .eq("id", blockId)
+        .eq("user_profile_id", userProfileId);
+      if (error) throw error;
+      setBlockedUsers((list) => list.filter((b) => b.id !== blockId));
+      toast.success(`${name || "Profile"} unblocked`);
+    } catch (err) {
+      console.error("Unblock failed:", err);
+      toast.error("Could not unblock. Please try again.");
+    }
+  }
+
   async function loadBlockedUsers() {
     // Wait for profile to be loaded
     if (!userProfileId) {
@@ -850,6 +903,15 @@ export default function AccountSettings() {
     }
   };
 
+  const openSentGallery = async () => {
+    setGalleryOpen(true);
+    if (sentImages.length < sentImagesTotal) {
+      setGalleryLoading(true);
+      await fetchSentImages(500);
+      setGalleryLoading(false);
+    }
+  };
+
   // Open a sent image in the preview modal
   const handleImageClick = (image) => {
     setSelectedImage(image);
@@ -896,6 +958,67 @@ export default function AccountSettings() {
   return (
     <>
       <Toaster position="top-right" />
+      {galleryOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setGalleryOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="All sent images"
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-4xl max-h-[85vh] flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-serif font-semibold text-gray-900">
+                  Sent images
+                </h2>
+                <p className="text-sm text-gray-500">
+                  {sentImagesTotal} photos shared in conversations
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGalleryOpen(false)}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-6">
+              {galleryLoading ? (
+                <div className="flex justify-center py-16">
+                  <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                  {sentImages.map((image) => (
+                    <button
+                      type="button"
+                      key={image.id}
+                      className="relative aspect-square rounded-xl overflow-hidden group"
+                      onClick={() => handleImageClick(image)}
+                    >
+                      <img
+                        src={image.url}
+                        alt="Sent image"
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <span className="absolute bottom-1.5 left-1.5 text-[11px] text-white bg-black/50 rounded-full px-2 py-0.5">
+                        {new Date(image.date).toLocaleDateString()}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {isImageModalOpen && selectedImage && (
         <ImageModal
           image={selectedImage}
@@ -1609,7 +1732,7 @@ export default function AccountSettings() {
                           Sent images
                         </h2>
                         <span className="text-xs font-medium text-gray-500 bg-gray-100 rounded-full px-2.5 py-1 shrink-0">
-                          {sentImages.length} photos
+                          {sentImagesTotal} photos
                         </span>
                       </div>
                       <p className="text-sm text-gray-500 mb-4">
@@ -1622,7 +1745,7 @@ export default function AccountSettings() {
                         </p>
                       ) : (
                         <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-3 gap-2.5">
-                          {sentImages.map((image) => (
+                          {sentImages.slice(0, SENT_PREVIEW_COUNT).map((image) => (
                             <button
                               type="button"
                               key={image.id}
@@ -1648,13 +1771,10 @@ export default function AccountSettings() {
                         </div>
                       )}
 
-                      {sentImages.length > 6 && (
+                      {sentImagesTotal > SENT_PREVIEW_COUNT && (
                         <button
                           type="button"
-                          onClick={() => {
-                            // Navigate to full gallery or open modal
-                            toast.success("Opening image gallery");
-                          }}
+                          onClick={openSentGallery}
                           className={`${BTN_SECONDARY} w-full mt-4 h-11 text-sm font-medium`}
                         >
                           View all images
@@ -1877,119 +1997,41 @@ export default function AccountSettings() {
                 <div className="space-y-6">
                   <section className={CARD}>
                     <SectionHeading
-                      title="Matches and messages"
-                      description="Choose how you hear about new activity."
+                      title="Email notifications"
+                      description="Choose which emails we send you. Changes save straight away."
                     />
                     <div className="divide-y divide-gray-100">
                       {[
                         {
-                          title: "New matches",
-                          description: "When someone likes you",
-                          emailKey: "newMatchesEmail",
-                          pushKey: "newMatchesPush",
+                          kind: "messages",
+                          title: "New messages",
+                          description: "When someone sends you a message",
                         },
                         {
-                          title: "New messages",
-                          description: "When you receive a new message",
-                          emailKey: "newMessagesEmail",
-                          pushKey: "newMessagesPush",
+                          kind: "likes",
+                          title: "Profile likes",
+                          description:
+                            "When someone likes your profile while you're away",
                         },
                       ].map((row) => (
-                        <div
-                          key={row.emailKey}
-                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-gray-900">
-                              {row.title}
-                            </p>
-                            <p className="text-sm text-gray-500">
-                              {row.description}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-5">
-                            <InlineToggle
-                              label="Email"
-                              checked={notifications[row.emailKey]}
-                              onChange={() =>
-                                setNotifications((n) => ({
-                                  ...n,
-                                  [row.emailKey]: !n[row.emailKey],
-                                }))
-                              }
-                            />
-                            <InlineToggle
-                              label="Push"
-                              checked={notifications[row.pushKey]}
-                              onChange={() =>
-                                setNotifications((n) => ({
-                                  ...n,
-                                  [row.pushKey]: !n[row.pushKey],
-                                }))
-                              }
-                            />
-                          </div>
-                        </div>
+                        <ToggleRow
+                          key={row.kind}
+                          title={row.title}
+                          description={row.description}
+                          checked={emailPrefs[row.kind]}
+                          onChange={() =>
+                            emailPrefsLoaded &&
+                            savingPref === null &&
+                            toggleEmailPref(row.kind)
+                          }
+                        />
                       ))}
                     </div>
-                  </section>
-
-                  <section className={CARD}>
-                    <SectionHeading
-                      title="Quiet hours"
-                      description="Times when you don't want push notifications."
-                    />
-                    <div className="divide-y divide-gray-100">
-                      <ToggleRow
-                        title="Enable quiet hours"
-                        checked={notifications.quietHoursEnabled}
-                        onChange={() =>
-                          setNotifications((n) => ({
-                            ...n,
-                            quietHoursEnabled: !n.quietHoursEnabled,
-                          }))
-                        }
-                      />
-                      <div className="pt-4 flex flex-col sm:flex-row sm:items-end gap-3">
-                        <div className="sm:w-40">
-                          <label
-                            htmlFor="settings-quiet-from"
-                            className={LABEL}
-                          >
-                            From
-                          </label>
-                          <input
-                            id="settings-quiet-from"
-                            type="time"
-                            value={notifications.quietFrom}
-                            onChange={(e) =>
-                              setNotifications((n) => ({
-                                ...n,
-                                quietFrom: e.target.value,
-                              }))
-                            }
-                            className={INPUT}
-                          />
-                        </div>
-                        <div className="sm:w-40">
-                          <label htmlFor="settings-quiet-to" className={LABEL}>
-                            To
-                          </label>
-                          <input
-                            id="settings-quiet-to"
-                            type="time"
-                            value={notifications.quietTo}
-                            onChange={(e) =>
-                              setNotifications((n) => ({
-                                ...n,
-                                quietTo: e.target.value,
-                              }))
-                            }
-                            className={INPUT}
-                          />
-                        </div>
-                      </div>
-                    </div>
+                    {!emailPrefsLoaded && (
+                      <p className="text-sm text-gray-500 mt-4">
+                        Loading your email settings…
+                      </p>
+                    )}
                   </section>
                 </div>
               )}
