@@ -13,6 +13,7 @@ import {
 import Logo from "../assets/Logo.png";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
+import LikesBell from "./LikesBell";
 
 const NAV_ITEMS = [
   { to: "/members", label: "Members", icon: Users },
@@ -121,6 +122,7 @@ function NavBar() {
 
         {/* Right side */}
         <div className="flex items-center gap-2">
+          {user && <LikesBell />}
           <Link
             to="/credits"
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-sm font-semibold text-white shadow-md"

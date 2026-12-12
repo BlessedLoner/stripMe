@@ -26,6 +26,7 @@ import {
   inputCls,
   secondaryBtnCls,
 } from "./adminUi";
+import LikeAsProfile from "./LikeAsProfile";
 
 const ADMIN_API_URL = "https://operator-api-production-de23.up.railway.app";
 
@@ -445,6 +446,8 @@ export default function AdminUsers() {
             {roleError}
           </ErrorBanner>
         )}
+
+        <LikeAsProfile key={selectedUser.id} member={selectedUser} />
 
         {/* Credits Section */}
         <div className="rounded-2xl border border-[#d4a574]/40 bg-gradient-to-r from-[#fdf8f3] to-[#f7f2f5] p-4">

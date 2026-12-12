@@ -23,6 +23,7 @@ import MembersFromDB from "./pages/Members";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
 import { supabase } from "./lib/supabaseClient";
+import { usePresence } from "./lib/presence";
 
 import ChatLayout from "./components/chat/ChatLayout";
 import AdminPage from "./pages/admin/AdminPage";
@@ -48,6 +49,7 @@ function AppRoutes() {
   const location = useLocation();
   const { user, loading } = useAuth();
   const [profile, setProfile] = useState(null);
+  usePresence(user);
 
   async function fetchProfile() {
     if (!user) return;
