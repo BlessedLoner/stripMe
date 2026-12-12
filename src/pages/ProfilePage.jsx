@@ -36,6 +36,14 @@ function normalizeProfile(data) {
     tattoo: data.tattoo ?? null,
     piercing: data.piercing ?? null,
     smoker: data.smoker ?? null,
+    marital_status: data.marital_status ?? null,
+    transportation: data.transportation ?? null,
+    looking_for: data.looking_for ?? null,
+    looking_min_age: data.looking_min_age ?? null,
+    looking_max_age: data.looking_max_age ?? null,
+    relationship_goals: Array.isArray(data.relationship_goals)
+      ? data.relationship_goals
+      : [],
   };
 }
 
@@ -703,6 +711,33 @@ export default function ProfilePage() {
     ],
     ["Smoker", member.smoker === null ? "—" : member.smoker ? "Yes" : "No"],
   ];
+  // Newer details: only shown when the profile has them
+  const GOAL_LABELS = {
+    longterm: "Long-term",
+    casual: "Casual dating",
+    marriage: "Marriage",
+  };
+  const lookingAges =
+    member.looking_min_age && member.looking_max_age
+      ? `${member.looking_min_age}–${member.looking_max_age}`
+      : null;
+  [
+    ["Marital status", member.marital_status],
+    ["Transport", member.transportation],
+    [
+      "Looking for",
+      [member.looking_for, lookingAges && `aged ${lookingAges}`]
+        .filter(Boolean)
+        .join(", "),
+    ],
+    [
+      "Wants",
+      member.relationship_goals
+        .map((g) => GOAL_LABELS[g])
+        .filter(Boolean)
+        .join(", "),
+    ],
+  ].forEach(([label, value]) => value && detailRows.push([label, value]));
 
   return (
     <div className="min-h-screen bg-[#09080a] text-white pt-16">
