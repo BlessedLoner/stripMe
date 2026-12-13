@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { authFetch } from "../../lib/authFetch";
+import { API_URL } from "../../lib/payments";
 import LocationInput from "../../components/LocationInput";
 import {
   Heart,
@@ -18,6 +20,9 @@ import {
   Sparkles,
   Lock,
   Upload,
+  HeartHandshake,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import AdminLayout, {
   Badge,
@@ -69,6 +74,74 @@ const COUNTRIES = [
 // Profile status options (from enum)
 const STATUS_OPTIONS = ["active", "inactive", "pending"];
 
+// Same choices as the operator Profile Studio
+const GENDERS = ["Female", "Male", "Non-binary"];
+const LOOKING_FOR = ["Woman", "Man", "Non-binary", "Any"];
+const BODY_TYPES = ["Slim", "Average", "Athletic", "Curvy", "Plus size"];
+const HAIR_COLORS = ["Black", "Brown", "Blonde", "Red", "Dark blonde", "Grey", "Other"];
+const EYE_COLORS = ["Brown", "Blue", "Green", "Hazel", "Grey", "Other"];
+const MARITAL_STATUSES = [
+  "Single",
+  "Divorced",
+  "Widowed",
+  "Married",
+  "Relationship",
+  "Living together",
+  "Living apart together",
+];
+const TRANSPORTATION = [
+  "Car",
+  "Moped",
+  "Bicycle",
+  "Motorbike",
+  "None",
+  "Public transport",
+  "Scooter",
+  "Taxi",
+];
+const RELATIONSHIP_GOALS = [
+  { value: "longterm", label: "Long-term" },
+  { value: "casual", label: "Casual dating" },
+  { value: "marriage", label: "Marriage" },
+];
+const AGE_CHOICES = Array.from({ length: 82 }, (_, i) => i + 18);
+
+// Keep an older saved value visible even if it is not in today's list
+const withCurrent = (list, value) =>
+  value && !list.includes(value) ? [value, ...list] : list;
+
+const EMPTY_PROFILE = {
+  display_name: "",
+  name: "",
+  age: "",
+  gender: "",
+  bio: "",
+  about: "",
+  location_latitude: "",
+  location_longitude: "",
+  photos: [],
+  profile_status: "active",
+  state: "",
+  image_url: "",
+  country: "",
+  city: "",
+  height: "",
+  body_type: "",
+  hair_color: "",
+  eye_color: "",
+  tattoo: false,
+  piercing: false,
+  smoker: false,
+  relationship: "",
+  interests: [],
+  marital_status: "",
+  transportation: "",
+  looking_for: "",
+  looking_min_age: "",
+  looking_max_age: "",
+  relationship_goals: [],
+};
+
 export default function AdminPage() {
   // State
   const [profiles, setProfiles] = useState([]);
@@ -114,34 +187,17 @@ export default function AdminPage() {
   const [privatePhotosInput, setPrivatePhotosInput] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [tempPhotoUrls, setTempPhotoUrls] = useState([]);
+  const [privatePhotosLoaded, setPrivatePhotosLoaded] = useState(true);
+  const [uploadingMain, setUploadingMain] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [nameCheck, setNameCheck] = useState(null); // null | "checking" | {available, valid}
   const fileInputRef = useRef(null);
+  const mainPhotoRef = useRef(null);
+  const galleryRef = useRef(null);
+  const editingNameRef = useRef("");
 
   // Form state
-  const [formData, setFormData] = useState({
-    display_name: "",
-    name: "",
-    age: "",
-    gender: "",
-    bio: "",
-    about: "",
-    location_latitude: "",
-    location_longitude: "",
-    photos: [],
-    profile_status: "active",
-    state: "",
-    image_url: "",
-    country: "",
-    city: "",
-    height: "",
-    body_type: "",
-    hair_color: "",
-    eye_color: "",
-    tattoo: false,
-    piercing: false,
-    smoker: false,
-    relationship: "",
-    interests: [],
-  });
+  const [formData, setFormData] = useState({ ...EMPTY_PROFILE });
 
   const [photosInput, setPhotosInput] = useState("");
 
@@ -394,6 +450,7 @@ export default function AdminPage() {
   // Fetch private photos for a fictional profile
   async function fetchPrivatePhotos(profileId) {
     if (!profileId) return;
+    setPrivatePhotosLoaded(false);
     try {
       const { data, error } = await supabase
         .from("fictional_private_photos")
@@ -409,6 +466,7 @@ export default function AdminPage() {
       setTempPhotoUrls(urls);
 
       setPrivatePhotosInput(urls.join(", "));
+      setPrivatePhotosLoaded(true);
     } catch (err) {
       console.error("Error fetching private photos:", err);
     }
@@ -499,12 +557,12 @@ export default function AdminPage() {
   }
 
   // Upload a single photo to Supabase Storage
-  async function uploadPrivatePhoto(file) {
+  async function uploadPrivatePhoto(file, folder = "private-photos") {
     if (!file) return null;
 
     const fileExt = file.name.split(".").pop();
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-    const filePath = `private-photos/${fileName}`;
+    const filePath = `${folder}/${fileName}`;
 
     const { error: uploadError, data } = await supabase.storage
       .from("Chat-images")
@@ -547,6 +605,68 @@ export default function AdminPage() {
     }
   }
 
+  // Upload the main profile photo
+  async function handleMainPhotoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingMain(true);
+    try {
+      const url = await uploadPrivatePhoto(file, "profile-photos");
+      if (!url) throw new Error("upload failed");
+      setFormData((prev) => ({ ...prev, image_url: url }));
+    } catch {
+      setError("Could not upload the main photo. Please try again.");
+    } finally {
+      setUploadingMain(false);
+      if (mainPhotoRef.current) mainPhotoRef.current.value = "";
+    }
+  }
+
+  // Upload extra gallery photos
+  async function handleGalleryUpload(e) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setUploadingGallery(true);
+    try {
+      const urls = [];
+      for (const file of files) {
+        const url = await uploadPrivatePhoto(file, "profile-photos");
+        if (url) urls.push(url);
+      }
+      if (urls.length < files.length) {
+        setError("Some gallery photos could not be uploaded.");
+      }
+      setFormData((prev) => {
+        const photos = [...new Set([...(prev.photos || []), ...urls])];
+        setPhotosInput(photos.join(", "));
+        return { ...prev, photos };
+      });
+    } finally {
+      setUploadingGallery(false);
+      if (galleryRef.current) galleryRef.current.value = "";
+    }
+  }
+
+  function removeGalleryPhoto(url) {
+    setFormData((prev) => {
+      const photos = (prev.photos || []).filter((u) => u !== url);
+      setPhotosInput(photos.join(", "));
+      return { ...prev, photos };
+    });
+  }
+
+  function toggleGoal(value) {
+    setFormData((prev) => {
+      const goals = prev.relationship_goals || [];
+      return {
+        ...prev,
+        relationship_goals: goals.includes(value)
+          ? goals.filter((g) => g !== value)
+          : [...goals, value],
+      };
+    });
+  }
+
   // Remove a private photo from the list
   function removePrivatePhoto(index) {
     const newUrls = [...tempPhotoUrls];
@@ -557,35 +677,14 @@ export default function AdminPage() {
 
   // Reset form to empty/default state
   function resetForm() {
-    setFormData({
-      display_name: "",
-      name: "",
-      age: "",
-      gender: "",
-      bio: "",
-      about: "",
-      location_latitude: "",
-      location_longitude: "",
-      photos: [],
-      profile_status: "active",
-      state: "",
-      image_url: "",
-      country: selectedCountry,
-      city: "",
-      body_type: "",
-      height: "",
-      hair_color: "",
-      eye_color: "",
-      tattoo: false,
-      piercing: false,
-      smoker: false,
-      relationship: "",
-      interests: [],
-    });
+    setFormData({ ...EMPTY_PROFILE, country: selectedCountry });
     setPhotosInput("");
     setPrivatePhotos([]);
     setPrivatePhotosInput("");
     setTempPhotoUrls([]);
+    setPrivatePhotosLoaded(true);
+    setNameCheck(null);
+    editingNameRef.current = "";
     setEditingId(null);
   }
 
@@ -623,7 +722,15 @@ export default function AdminPage() {
       relationship: profile.relationship || "",
       interests: profile.interests?.join(", ") || "",
       body_type: profile.body_type || "",
+      marital_status: profile.marital_status || "",
+      transportation: profile.transportation || "",
+      looking_for: profile.looking_for || "",
+      looking_min_age: profile.looking_min_age?.toString() || "",
+      looking_max_age: profile.looking_max_age?.toString() || "",
+      relationship_goals: profile.relationship_goals || [],
     });
+    editingNameRef.current = profile.display_name || "";
+    setNameCheck(null);
     setPhotosInput((profile.photos || []).join(", "));
 
     // Fetch existing private photos
@@ -638,180 +745,64 @@ export default function AdminPage() {
     resetForm();
   }
 
-  // Save private photos to database
-  async function savePrivatePhotos(fictionalProfileId) {
-    if (!fictionalProfileId) return;
-
-    // Delete existing private photos
-    await supabase
-      .from("fictional_private_photos")
-      .delete()
-      .eq("fictional_profile_id", fictionalProfileId);
-
-    // Insert new private photos
-    if (tempPhotoUrls.length > 0) {
-      const photoInserts = tempPhotoUrls.map((url, index) => ({
-        fictional_profile_id: fictionalProfileId,
-        image_url: url,
-        display_order: index,
-      }));
-
-      const { error } = await supabase
-        .from("fictional_private_photos")
-        .insert(photoInserts);
-
-      if (error) {
-        console.error("Error saving private photos:", error);
-      }
-    }
+  // Everything the API needs, in the shape the Profile Studio uses
+  function buildPayload() {
+    const interests =
+      typeof formData.interests === "string"
+        ? formData.interests.split(",").map((i) => i.trim()).filter(Boolean)
+        : formData.interests || [];
+    const body = {
+      data: {
+        ...formData,
+        display_name: formData.display_name.trim(),
+        name: formData.name.trim(),
+        interests,
+        photos: formData.photos || [],
+        relationship_goals: formData.relationship_goals || [],
+      },
+    };
+    // Only replace private photos when they loaded correctly
+    if (!editingId || privatePhotosLoaded) body.private_photos = tempPhotoUrls;
+    return body;
   }
 
-  // Create new profile
-  async function createProfile() {
+  async function saveProfile() {
     if (!formData.display_name.trim()) {
-      setError("Display name is required");
+      setError("Username is required");
       return;
     }
-    const ageNum = parseInt(formData.age, 10);
-    if (isNaN(ageNum) || ageNum < 18) {
-      setError("Age must be a number >= 18");
+    if (nameCheck && nameCheck !== "checking" && !nameCheck.available) {
+      setError("This username is already taken. Choose another one.");
       return;
     }
-    if (!formData.country) {
-      setError("Country is required");
-      return;
-    }
-
-    const interestsArray = String(formData.interests || "")
-      .split(",")
-      .map((i) => i.trim())
-      .filter(Boolean);
-
-    const insertData = {
-      display_name: formData.display_name.trim(),
-      name: formData.name.trim(),
-      age: ageNum,
-      gender: formData.gender || null,
-      bio: formData.bio || null,
-      about: formData.about || null,
-      location_latitude: formData.location_latitude
-        ? parseFloat(formData.location_latitude)
-        : null,
-      location_longitude: formData.location_longitude
-        ? parseFloat(formData.location_longitude)
-        : null,
-      photos: formData.photos.length ? formData.photos : null,
-      profile_status: formData.profile_status,
-      state: formData.state || null,
-      image_url: formData.image_url || null,
-      country: formData.country,
-      city: formData.city || null,
-      body_type: formData.body_type || null,
-      height: formData.height ? parseInt(formData.height, 10) : null,
-      hair_color: formData.hair_color || null,
-      eye_color: formData.eye_color || null,
-      tattoo: formData.tattoo,
-      piercing: formData.piercing,
-      smoker: formData.smoker,
-      relationship: formData.relationship || null,
-      interests: interestsArray.length ? interestsArray : null,
-      is_deleted: false,
-    };
 
     setActionLoading(true);
     setError(null);
     try {
-      const { data, error } = await supabase
-        .from("fictional_profiles")
-        .insert([insertData])
-        .select();
-
-      if (error) throw error;
-
-      // Save private photos
-      if (data && data[0] && tempPhotoUrls.length > 0) {
-        await savePrivatePhotos(data[0].id);
+      const url = editingId
+        ? `${API_URL}/admin/fictional-profiles/${editingId}`
+        : `${API_URL}/admin/fictional-profiles`;
+      const res = await authFetch(url, {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayload()),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const list = Array.isArray(result.errors) ? result.errors : [];
+        throw new Error(
+          list.length > 1
+            ? list.join(" ")
+            : result.error || "Could not save the profile.",
+        );
       }
 
       closeModal();
-      fetchProfiles();
+      fetchProfiles(currentPage, searchQuery);
+      if (result.warning) setError(result.warning);
     } catch (err) {
-      console.error("Create error:", err);
-      setError(err.message || "Failed to create profile");
-    } finally {
-      setActionLoading(false);
-    }
-  }
-
-  // Update existing profile
-  async function updateProfile() {
-    if (!formData.display_name.trim()) {
-      setError("Display name is required");
-      return;
-    }
-    const ageNum = parseInt(formData.age, 10);
-    if (isNaN(ageNum) || ageNum < 18) {
-      setError("Age must be a number >= 18");
-      return;
-    }
-    if (!formData.country) {
-      setError("Country is required");
-      return;
-    }
-
-    const interestsArray = String(formData.interests || "")
-      .split(",")
-      .map((i) => i.trim())
-      .filter(Boolean);
-
-    const updateData = {
-      display_name: formData.display_name.trim(),
-      name: formData.name.trim(),
-      age: ageNum,
-      gender: formData.gender || null,
-      bio: formData.bio || null,
-      about: formData.about || null,
-      location_latitude: formData.location_latitude
-        ? parseFloat(formData.location_latitude)
-        : null,
-      location_longitude: formData.location_longitude
-        ? parseFloat(formData.location_longitude)
-        : null,
-      photos: formData.photos.length ? formData.photos : null,
-      profile_status: formData.profile_status,
-      state: formData.state || null,
-      image_url: formData.image_url || null,
-      country: formData.country,
-      city: formData.city || null,
-      body_type: formData.body_type || null,
-      height: formData.height ? parseInt(formData.height, 10) : null,
-      hair_color: formData.hair_color || null,
-      eye_color: formData.eye_color || null,
-      tattoo: formData.tattoo,
-      piercing: formData.piercing,
-      smoker: formData.smoker,
-      relationship: formData.relationship || null,
-      interests: interestsArray.length ? interestsArray : null,
-    };
-
-    setActionLoading(true);
-    setError(null);
-    try {
-      const { error } = await supabase
-        .from("fictional_profiles")
-        .update(updateData)
-        .eq("id", editingId);
-
-      if (error) throw error;
-
-      // Save private photos
-      await savePrivatePhotos(editingId);
-
-      closeModal();
-      fetchProfiles();
-    } catch (err) {
-      console.error("Update error:", err);
-      setError(err.message || "Failed to update profile");
+      console.error("Save profile error:", err);
+      setError(err.message || "Could not save the profile.");
     } finally {
       setActionLoading(false);
     }
@@ -865,12 +856,37 @@ export default function AdminPage() {
   // Submit handler
   function handleSubmit(e) {
     e.preventDefault();
-    if (editingId) {
-      updateProfile();
-    } else {
-      createProfile();
-    }
+    saveProfile();
   }
+
+  // Check the username is free (and valid) as it is typed
+  useEffect(() => {
+    if (!modalOpen) return undefined;
+    const name = formData.display_name.trim();
+    if (!name || (editingId && name === editingNameRef.current)) {
+      setNameCheck(null);
+      return undefined;
+    }
+    setNameCheck("checking");
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ name });
+        if (editingId) params.set("profile_id", editingId);
+        const res = await authFetch(
+          `${API_URL}/admin/fictional-profiles/check-name?${params}`,
+        );
+        const result = await res.json().catch(() => ({}));
+        if (!cancelled) setNameCheck(res.ok ? result : null);
+      } catch {
+        if (!cancelled) setNameCheck(null);
+      }
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [formData.display_name, modalOpen, editingId]);
 
   // ---------- Likes functions ----------
   async function fetchLikesForCountry(countryCode) {
@@ -1272,15 +1288,40 @@ export default function AdminPage() {
             <FormSection title="Basic info" icon={UserRound}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Display name *</label>
+                  <label className={labelCls}>Username *</label>
                   <input
                     type="text"
                     name="display_name"
                     value={formData.display_name}
                     onChange={handleInputChange}
                     required
+                    maxLength={30}
+                    autoComplete="off"
                     className={inputCls}
                   />
+                  <p className="text-xs mt-1.5 flex items-center gap-1 min-h-[1rem]">
+                    {nameCheck === "checking" ? (
+                      <span className="text-gray-500 inline-flex items-center gap-1">
+                        <Loader2 className="w-3 h-3 animate-spin" /> Checking...
+                      </span>
+                    ) : nameCheck && !nameCheck.available ? (
+                      <span className="text-red-600 inline-flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" /> This username is taken.
+                      </span>
+                    ) : nameCheck && !nameCheck.valid ? (
+                      <span className="text-red-600 inline-flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" /> Use 3-30 letters, numbers, _ . or -
+                      </span>
+                    ) : nameCheck ? (
+                      <span className="text-emerald-600 inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" /> Available
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">
+                        Letters, numbers, _ . - only. Must be unique.
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <div>
                   <label className={labelCls}>Name *</label>
@@ -1307,13 +1348,19 @@ export default function AdminPage() {
                 </div>
                 <div>
                   <label className={labelCls}>Gender</label>
-                  <input
-                    type="text"
+                  <select
                     name="gender"
-                    value={formData.gender}
+                    value={formData.gender || ""}
                     onChange={handleInputChange}
                     className={inputCls}
-                  />
+                  >
+                    <option value="">Select gender</option>
+                    {withCurrent(GENDERS, formData.gender).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls}>Status</label>
@@ -1341,7 +1388,7 @@ export default function AdminPage() {
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className={labelCls}>Bio</label>
+                  <label className={labelCls}>Bio *</label>
                   <textarea
                     name="bio"
                     rows="2"
@@ -1524,13 +1571,19 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Body type</label>
-                  <input
-                    type="text"
+                  <select
                     name="body_type"
-                    value={formData.body_type}
+                    value={formData.body_type || ""}
                     onChange={handleInputChange}
                     className={inputCls}
-                  />
+                  >
+                    <option value="">Not set</option>
+                    {withCurrent(BODY_TYPES, formData.body_type).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls}>Height</label>
@@ -1541,6 +1594,10 @@ export default function AdminPage() {
                     className={inputCls}
                   >
                     <option value="">Select height</option>
+                    {formData.height &&
+                      (Number(formData.height) < 60 || Number(formData.height) > 90) && (
+                        <option value={formData.height}>{formData.height} in</option>
+                      )}
 
                     {Array.from({ length: 31 }, (_, i) => {
                       const totalInches = i + 60; // 5'0 = 60 inches
@@ -1558,23 +1615,67 @@ export default function AdminPage() {
                 </div>
                 <div>
                   <label className={labelCls}>Hair colour</label>
-                  <input
-                    type="text"
+                  <select
                     name="hair_color"
-                    value={formData.hair_color}
+                    value={formData.hair_color || ""}
                     onChange={handleInputChange}
                     className={inputCls}
-                  />
+                  >
+                    <option value="">Not set</option>
+                    {withCurrent(HAIR_COLORS, formData.hair_color).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls}>Eye colour</label>
-                  <input
-                    type="text"
+                  <select
                     name="eye_color"
-                    value={formData.eye_color}
+                    value={formData.eye_color || ""}
                     onChange={handleInputChange}
                     className={inputCls}
-                  />
+                  >
+                    <option value="">Not set</option>
+                    {withCurrent(EYE_COLORS, formData.eye_color).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Marital status</label>
+                  <select
+                    name="marital_status"
+                    value={formData.marital_status || ""}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  >
+                    <option value="">Not set</option>
+                    {withCurrent(MARITAL_STATUSES, formData.marital_status).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Transportation</label>
+                  <select
+                    name="transportation"
+                    value={formData.transportation || ""}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  >
+                    <option value="">Not set</option>
+                    {withCurrent(TRANSPORTATION, formData.transportation).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -1693,36 +1794,191 @@ export default function AdminPage() {
               </div>
             </FormSection>
 
+            {/* Looking for */}
+            <FormSection
+              title="Looking for"
+              icon={HeartHandshake}
+              description="Who this profile wants to meet. Shown on the profile page."
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className={labelCls}>Interested in</label>
+                  <select
+                    name="looking_for"
+                    value={formData.looking_for || ""}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  >
+                    <option value="">Not set</option>
+                    {withCurrent(LOOKING_FOR, formData.looking_for).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Preferred age from</label>
+                  <select
+                    name="looking_min_age"
+                    value={formData.looking_min_age || ""}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  >
+                    <option value="">Any</option>
+                    {AGE_CHOICES.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Preferred age to</label>
+                  <select
+                    name="looking_max_age"
+                    value={formData.looking_max_age || ""}
+                    onChange={handleInputChange}
+                    className={inputCls}
+                  >
+                    <option value="">Any</option>
+                    {AGE_CHOICES.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {formData.looking_min_age &&
+                formData.looking_max_age &&
+                Number(formData.looking_min_age) > Number(formData.looking_max_age) && (
+                  <p className="text-xs text-red-600 mt-2">
+                    The "from" age is higher than the "to" age.
+                  </p>
+                )}
+              <div className="mt-4">
+                <p className={labelCls}>Relationship goals</p>
+                <div className="flex flex-wrap gap-2">
+                  {RELATIONSHIP_GOALS.map((goal) => {
+                    const on = (formData.relationship_goals || []).includes(goal.value);
+                    return (
+                      <button
+                        key={goal.value}
+                        type="button"
+                        onClick={() => toggleGoal(goal.value)}
+                        aria-pressed={on}
+                        className={`inline-flex items-center h-10 px-4 rounded-xl border text-sm transition ${
+                          on
+                            ? "border-[#8b4b6b]/40 bg-[#8b4b6b]/10 text-[#683039]"
+                            : "border-gray-200 bg-white text-gray-700 hover:border-[#8b4b6b]/30"
+                        }`}
+                      >
+                        {goal.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </FormSection>
+
             {/* Photos */}
             <FormSection title="Photos" icon={ImageIcon}>
               <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-start">
                 <div className="space-y-4 min-w-0">
                   {/* Profile Image URL */}
                   <div>
-                    <label className={labelCls}>Profile image URL</label>
+                    <label className={labelCls}>Main photo *</label>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        ref={mainPhotoRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleMainPhotoUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => mainPhotoRef.current?.click()}
+                        disabled={uploadingMain}
+                        className={secondaryBtnCls}
+                      >
+                        {uploadingMain ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
+                        {uploadingMain
+                          ? "Uploading..."
+                          : formData.image_url
+                            ? "Replace photo"
+                            : "Upload photo"}
+                      </button>
+                    </div>
                     <input
                       type="url"
                       name="image_url"
                       value={formData.image_url}
                       onChange={handleInputChange}
-                      className={inputCls}
+                      placeholder="Or paste a link to a photo uploaded here"
+                      className={`${inputCls} mt-2`}
                     />
                   </div>
 
                   {/* Additional Photos */}
                   <div>
-                    <label className={labelCls}>
-                      Additional photos (comma‑separated URLs)
-                    </label>
+                    <label className={labelCls}>Gallery photos</label>
+                    <input
+                      ref={galleryRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handleGalleryUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => galleryRef.current?.click()}
+                      disabled={uploadingGallery}
+                      className={`${secondaryBtnCls} mb-2`}
+                    >
+                      {uploadingGallery ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Upload className="w-4 h-4" />
+                      )}
+                      {uploadingGallery ? "Uploading..." : "Upload gallery photos"}
+                    </button>
+                    {formData.photos.length > 0 && (
+                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 mb-2">
+                        {formData.photos.map((url, idx) => (
+                          <div key={url} className="relative">
+                            <img
+                              src={url}
+                              alt={`Gallery photo ${idx + 1}`}
+                              className="w-full aspect-square object-cover rounded-xl border border-gray-200"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeGalleryPhoto(url)}
+                              className="absolute -top-2 -right-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-white border border-gray-200 text-gray-500 shadow-sm hover:text-red-600"
+                              aria-label={`Remove gallery photo ${idx + 1}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <input
                       type="text"
                       value={photosInput}
                       onChange={handlePhotosChange}
-                      placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg"
+                      placeholder="Or paste links, separated by commas"
                       className={inputCls}
                     />
                     <p className="text-xs text-gray-500 mt-1.5">
-                      Separate multiple URLs with commas.
+                      New photos must be uploaded here. Photos already on a profile are kept.
                       {formData.photos.length > 0 &&
                         ` ${formData.photos.length} added.`}
                     </p>
