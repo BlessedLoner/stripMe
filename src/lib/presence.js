@@ -1,16 +1,20 @@
 // ==========================================
 // "On the site" check-in + unseen likes count
 // ==========================================
-// While a signed-in member has the site open and visible, tell the API
-// once a minute. Members seen in the last few minutes count as active,
-// so profile likes reach them as a badge instead of an email.
+// While a signed-in member has the site open, tell the API every 30
+// seconds (and keep going for 10 minutes after the tab goes to the
+// background). Members seen recently count as active: profile likes reach
+// them as a badge instead of an email, and the owner sees them as online.
 // The reply carries the unseen likes count for the header badge.
 
 import { useEffect, useSyncExternalStore } from "react";
 import { authFetch } from "./authFetch";
 import { API_URL } from "./payments";
 
-const INTERVAL_MS = 60 * 1000;
+const INTERVAL_MS = 30 * 1000;
+const HIDDEN_GRACE_MS = 10 * 60 * 1000;
+
+let lastVisibleAt = Date.now();
 
 let unseenLikes = 0;
 const listeners = new Set();
@@ -37,14 +41,18 @@ export function clearUnseenLikes() {
 }
 
 async function ping() {
-  if (document.visibilityState !== "visible") return;
+  if (document.visibilityState === "visible") {
+    lastVisibleAt = Date.now();
+  } else if (Date.now() - lastVisibleAt > HIDDEN_GRACE_MS) {
+    return; // tab left in the background: stop counting as online
+  }
   try {
     const res = await authFetch(`${API_URL}/account/heartbeat`, { method: "POST" });
     if (!res.ok) return;
     const data = await res.json().catch(() => ({}));
     setUnseenLikes(data.unseen_likes);
   } catch {
-    // Offline or API down: try again next minute
+    // Offline or API down: try again shortly
   }
 }
 
